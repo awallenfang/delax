@@ -1,5 +1,5 @@
 import { ParamBus } from "../events.slint";
-import { Palette } from "../global.slint";
+import { Palette, Metrics } from "../global.slint";
 import { ParamKnob } from "param_knob.slint";
 import { IconButton } from "icon_button.slint";
 import { ParamSlider } from "param_slider.slint";
@@ -19,16 +19,16 @@ export component Timing inherits VerticalLayout {
     in property <string> note_param: "delay_note_l";
     in property <string> div_param: "delay_div_l";
 
-    spacing: 6px;
+    spacing: Metrics.gap-buttons;
     alignment: center;
     opacity: root.enabled ? 1.0 : 0.5;
 
     VerticalLayout {
         alignment: LayoutAlignment.center;
-        spacing: 5px;
+        spacing: Metrics.gap-buttons;
         HorizontalLayout {
             alignment: center;
-            spacing: 4px;
+            spacing: Metrics.gap-buttons;
             IconButton {
                 width: 25px;
                 height: 25px;

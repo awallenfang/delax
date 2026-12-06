@@ -18,6 +18,7 @@ import { AboutPage } from "pages/about_page.slint";
 import { EditorPage } from "pages/editor_page.slint";
 import { FilterPage } from "pages/effects_page.slint";
 import { DelayPage } from "pages/delay_page.slint";
+import { Metrics } from "global.slint";
 export { ParamBus, DragApi }
 export struct FilterData {
     filter_order: [string],
@@ -106,13 +107,11 @@ export component AppWindow inherits Window {
 
     main-content := VerticalLayout {
         padding: 0px;
-        spacing: 4px;
         vertical-stretch: 1;
-        alignment: stretch;
 
         top-bar := HorizontalLayout {
             padding: 5px;
-            spacing: 6px;
+            spacing: Metrics.gap-buttons;
             alignment: LayoutAlignment.space-between;
             Image {
                 source: @image-url("assets/logo.svg");
@@ -123,7 +122,7 @@ export component AppWindow inherits Window {
             }
 
             HorizontalLayout {
-                spacing: 5px;
+                spacing: Metrics.gap-buttons;
                 alignment: LayoutAlignment.center;
                 Button {
                     checked: tab == 0;
@@ -157,12 +156,12 @@ export component AppWindow inherits Window {
             }
 
             HorizontalLayout {
-                spacing: 6px;
+                spacing: Metrics.gap-buttons;
                 alignment: LayoutAlignment.end;
                 VerticalLayout {
                     alignment: LayoutAlignment.space-between;
                     VerticalLayout {
-                        spacing: 1px;
+                        spacing: Metrics.gap-tiny;
                         PeakMeter {
                             val <=> header_data.in_level_l;
                         }
@@ -173,7 +172,7 @@ export component AppWindow inherits Window {
                     }
 
                     VerticalLayout {
-                        spacing: 1px;
+                        spacing: Metrics.gap-tiny;
                         PeakMeter {
                             val <=> header_data.out_level_l;
                         }
@@ -256,7 +255,7 @@ export component AppWindow inherits Window {
         }
         bottom-bar := HorizontalLayout {
             max-height: 20px;
-            spacing: 5px;
+            spacing: Metrics.gap-buttons;
             padding-left: 2px;
             padding-right: 2px;
             alignment: LayoutAlignment.space-between;
@@ -265,7 +264,7 @@ export component AppWindow inherits Window {
                 width: about-text.preferred-width;
                 about-text := Text {
                     text: "About";
-                    font-size: 8pt;
+                    font-size: Metrics.fs-text;
                     vertical-alignment: TextVerticalAlignment.center;
                     color: Palette.text-muted;
                 }

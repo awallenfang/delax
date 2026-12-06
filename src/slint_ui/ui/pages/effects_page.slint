@@ -11,7 +11,7 @@ import {
 import { ParamKnob } from "../components/param_knob.slint";
 import { ParamBus } from "../events.slint";
 import { ParamSwitch } from "../components/param_switch.slint";
-import { Palette } from "../global.slint";
+import { Palette, Metrics } from "../global.slint";
 import { PeakMeter } from "../components/peak_meter.slint";
 import { SpectrumAnalyzer } from "../components/spectrum_analyzer.slint";
 import { Button } from "../components/button.slint";
@@ -52,12 +52,10 @@ export component FilterPage inherits Rectangle {
         VerticalLayout {
             width: 100%;
             padding: 0.5rem;
-            alignment: LayoutAlignment.stretch;
-            spacing: 0.5rem;
+            spacing: Metrics.gap-buttons;
 
             for entry[idx] in root.effect-order: HorizontalLayout {
-                spacing: 6px;
-                alignment: LayoutAlignment.stretch;
+                spacing: Metrics.gap-buttons;
                 vertical-stretch: 1;
 
                 if (entry == "filter"): FilterEffect {
@@ -72,7 +70,7 @@ export component FilterPage inherits Rectangle {
 
                 VerticalLayout {
                     alignment: center;
-                    spacing: 2px;
+                    spacing: Metrics.gap-buttons;
                     IconButton {
                         width: 22px;
                         height: 22px;
@@ -81,7 +79,7 @@ export component FilterPage inherits Rectangle {
                         Text {
                             text: "▲";
                             color: idx > 0 ? Palette.text : Palette.text-muted;
-                            font-size: 8pt;
+                            font-size: Metrics.fs-info;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
@@ -95,7 +93,7 @@ export component FilterPage inherits Rectangle {
                         Text {
                             text: "▼";
                             color: idx < root.effect-order.length - 1 ? Palette.text : Palette.text-muted;
-                            font-size: 8pt;
+                            font-size: Metrics.fs-info;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }

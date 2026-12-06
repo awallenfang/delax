@@ -8,7 +8,7 @@ import {
 import { ParamKnob } from "../components/param_knob.slint";
 import { ParamBus } from "../events.slint";
 import { ParamSwitch } from "../components/param_switch.slint";
-import { Palette } from "../global.slint";
+import { Palette, Metrics } from "../global.slint";
 import { PeakMeter } from "../components/peak_meter.slint";
 import { SpectrumAnalyzer } from "../components/spectrum_analyzer.slint";
 import { Button } from "../components/button.slint";
@@ -17,11 +17,11 @@ export component AboutPage inherits VerticalLayout {
     in property <string> version;
     padding-left: 20px;
     padding-right: 20px;
-    spacing: 6px;
+    spacing: Metrics.gap-buttons;
     Text {
         text: "Built by Ritzin Dev";
         color: Palette.text;
-        font-size: 17pt;
+        font-size: Metrics.fs-header;
     }
     Text {
         text: "Version: " + root.version;

@@ -1,6 +1,6 @@
 import { VerticalBox, Slider } from "std-widgets.slint";
 import { ParamBus, DragApi } from "../events.slint";
-import { Palette, UIJump, UIJumpSegment, UIPortal } from "../global.slint";
+import { Palette, UIJump, UIJumpSegment, UIPortal, Metrics } from "../global.slint";
 import { IconButton } from "icon_button.slint";
 import { SegmentHandle } from "segment_handle.slint";
 
@@ -34,7 +34,7 @@ export component EditorBufferVisualizer inherits Rectangle {
             Text {
                 x: max(0, min(write_head * root.width - self.width / 2, root.width - self.width));
                 y: 0;
-                font-size: 13px;
+                font-size: Metrics.fs-info;
                 text: "W";
                 color: Palette.text;
                 height: parent.height;
@@ -43,7 +43,7 @@ export component EditorBufferVisualizer inherits Rectangle {
             Text {
                 x: max(0, min(read_head * root.width - self.width / 2, root.width - self.width));
                 y: 0;
-                font-size: 13px;
+                font-size: Metrics.fs-info;
                 text: "R";
                 color: Palette.text;
                 height: parent.height;
@@ -230,7 +230,7 @@ export component EditorBufferVisualizer inherits Rectangle {
             Text {
                 x: max(0, min(write_head * root.width - self.width / 2, root.width - self.width));
                 y: 0;
-                font-size: 10px;
+                font-size: Metrics.fs-info;
                 text: "W";
                 color: Palette.text;
                 height: parent.height;
@@ -239,7 +239,7 @@ export component EditorBufferVisualizer inherits Rectangle {
             Text {
                 x: max(0, min(read_head * root.width - self.width / 2, root.width - self.width));
                 y: 0;
-                font-size: 10px;
+                font-size: Metrics.fs-info;
                 text: "R";
                 color: Palette.text;
                 height: parent.height;

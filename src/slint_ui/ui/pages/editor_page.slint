@@ -8,7 +8,7 @@ import {
 import { ParamKnob } from "../components/param_knob.slint";
 import { ParamBus } from "../events.slint";
 import { ParamSwitch } from "../components/param_switch.slint";
-import { Palette, UIJump, UIJumpSegment, UIPortal } from "../global.slint";
+import { Palette, UIJump, UIJumpSegment, UIPortal, Metrics } from "../global.slint";
 import { PeakMeter } from "../components/peak_meter.slint";
 import { SpectrumAnalyzer } from "../components/spectrum_analyzer.slint";
 import { Button } from "../components/button.slint";
@@ -46,7 +46,7 @@ export component EditorPage inherits VerticalLayout {
 
     VerticalLayout {
         vertical-stretch: 1;
-        spacing: 4px;
+        spacing: Metrics.gap-buttons;
         alignment: center;
         EditorBufferVisualizer {
             horizontal-stretch: 1;
@@ -92,7 +92,7 @@ export component EditorPage inherits VerticalLayout {
         height: 25px;
         width: 100%;
         alignment: LayoutAlignment.center;
-        spacing: 10px;
+        spacing: Metrics.gap-buttons;
         IconButton {
             width: 25px;
             height: 25px;

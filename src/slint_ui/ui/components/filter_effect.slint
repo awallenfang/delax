@@ -1,7 +1,7 @@
 import { ParamKnob } from "param_knob.slint";
 import { ParamBus } from "../events.slint";
 import { ParamSwitch } from "param_switch.slint";
-import { Palette } from "../global.slint";
+import { Palette, Metrics } from "../global.slint";
 import { IconButton } from "icon_button.slint";
 
 export component FilterEffect inherits Rectangle {
@@ -21,11 +21,12 @@ export component FilterEffect inherits Rectangle {
             Text {
                 text: "Filter";
                 color: Palette.text;
+                font-size: Metrics.fs-text;
             }
         }
         VerticalLayout {
             alignment: center;
-            spacing: 0.25rem;
+            spacing: Metrics.gap-buttons;
             IconButton {
                 width: 25px;
                 height: 25px;
@@ -59,7 +60,7 @@ export component FilterEffect inherits Rectangle {
         VerticalLayout {
             VerticalLayout {
                 alignment: center;
-                spacing: 0.25rem;
+                spacing: Metrics.gap-buttons;
                 IconButton {
                     width: 25px;
                     height: 25px;
@@ -94,6 +95,7 @@ export component FilterEffect inherits Rectangle {
         }
         if tab == 0:
         HorizontalLayout {
+            spacing: Metrics.gap-knobs;
             ParamKnob {
                 param_name: "svf_filter_mode_l";
                 label: "Type";

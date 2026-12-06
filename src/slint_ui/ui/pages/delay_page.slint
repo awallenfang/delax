@@ -10,7 +10,7 @@ import {
 import { ParamKnob } from "../components/param_knob.slint";
 import { ParamBus } from "../events.slint";
 import { ParamSwitch } from "../components/param_switch.slint";
-import { Palette } from "../global.slint";
+import { Palette, Metrics } from "../global.slint";
 import { PeakMeter } from "../components/peak_meter.slint";
 import { SpectrumAnalyzer } from "../components/spectrum_analyzer.slint";
 import { Button } from "../components/button.slint";
@@ -51,11 +51,6 @@ export component DelayPage inherits Rectangle {
 
         BufferVisualizer {
             texture: buffer_tex;
-            /*width: 100%;
-            height: 50%;
-            dry_buffer: dry_buffer;
-            wet_buffer: wet_buffer;
-            wetness: ParamBus.read_val("wetness");*/
         }
     }
 
@@ -64,6 +59,7 @@ export component DelayPage inherits Rectangle {
         Rectangle {
             width: 50%;
             height: 100%;
+            backdrop-blur: 6px;
 
             background: Palette.background-light;
             opacity: 0.8;
@@ -71,15 +67,14 @@ export component DelayPage inherits Rectangle {
             border-color: Palette.secondary-muted;
             VerticalLayout {
                 width: 100%;
-                alignment: LayoutAlignment.stretch;
                 height: 100%;
                 padding: 6px;
-                spacing: 4px;
+                spacing: Metrics.gap-buttons;
                 HorizontalLayout {
                     height: 25px;
                     width: 100%;
                     alignment: LayoutAlignment.center;
-                    spacing: 10px;
+                    spacing: Metrics.gap-buttons;
                     if is_stereo:
                     IconButton {
                         width: 25px;
@@ -159,9 +154,8 @@ export component DelayPage inherits Rectangle {
                 if !root.is_stereo:
                     VerticalLayout {
                     vertical-stretch: 1;
-                    spacing: 4px;
-                    alignment: LayoutAlignment.stretch;
-                        padding-left: 8px;
+                    spacing: Metrics.gap-knobs;
+                    padding-left: 8px;
                     padding-right: 8px;
 
                     HorizontalLayout {
@@ -206,7 +200,7 @@ export component DelayPage inherits Rectangle {
                         vertical-stretch: 1;
                         min-height: 55px;
                         alignment: LayoutAlignment.space-around;
-
+                        spacing: Metrics.gap-knobs;
                         ParamKnob {
                             param_name: "feedback_l";
                             label: "Feedback";
@@ -228,14 +222,14 @@ export component DelayPage inherits Rectangle {
                 if root.is_stereo:
                     VerticalLayout {
                     vertical-stretch: 1;
-                    spacing: 4px;
+                    spacing: Metrics.gap-buttons;
                     padding-left: 8px;
                     padding-right: 8px;
 
                     if open_page == 0:
                         VerticalLayout {
                         vertical-stretch: 1;
-                        spacing: 4px;
+                        spacing: Metrics.gap-knobs;
 
                         HorizontalLayout {
                             vertical-stretch: 1;
@@ -279,7 +273,7 @@ export component DelayPage inherits Rectangle {
                             vertical-stretch: 1;
                             min-height: 55px;
                             alignment: LayoutAlignment.space-around;
-
+                            spacing: Metrics.gap-knobs;
                             ParamKnob {
                                 param_name: "feedback_l";
                                 label: "FB L";
@@ -297,13 +291,13 @@ export component DelayPage inherits Rectangle {
                     if open_page == 1:
                         VerticalLayout {
                         vertical-stretch: 1;
-                        spacing: 4px;
+                        spacing: Metrics.gap-buttons;
 
                         HorizontalLayout {
                             vertical-stretch: 1;
                             min-height: 45px;
                             alignment: LayoutAlignment.space-around;
-
+                            spacing: Metrics.gap-knobs;
                             ParamKnob {
                                 param_name: "input_svf_cutoff_low_r";
                                 label: "Low R";
@@ -341,7 +335,7 @@ export component DelayPage inherits Rectangle {
                             vertical-stretch: 1;
                             min-height: 55px;
                             alignment: LayoutAlignment.space-around;
-
+                            spacing: Metrics.gap-knobs;
                             ParamKnob {
                                 param_name: "feedback_r";
                                 label: "FB R";

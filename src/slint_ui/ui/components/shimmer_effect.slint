@@ -1,7 +1,7 @@
 import { ParamKnob } from "param_knob.slint";
 import { ParamBus } from "../events.slint";
 import { ParamSwitch } from "param_switch.slint";
-import { Palette } from "../global.slint";
+import { Palette, Metrics } from "../global.slint";
 import { IconButton } from "icon_button.slint";
 
 export component ShimmerEffect inherits Rectangle {
@@ -21,11 +21,12 @@ export component ShimmerEffect inherits Rectangle {
             Text {
                 text: "Shimmer";
                 color: Palette.text;
+                font-size: Metrics.fs-text;
             }
         }
         VerticalLayout {
             alignment: center;
-            spacing: 0.25rem;
+            spacing: Metrics.gap-buttons;
             IconButton {
                 width: 25px;
                 height: 25px;
@@ -56,6 +57,7 @@ export component ShimmerEffect inherits Rectangle {
             }
         }
         HorizontalLayout {
+            spacing: Metrics.gap-knobs;
             if !is_stereo:
             ParamKnob {
                 param_name: "shimmer_shift_l";
