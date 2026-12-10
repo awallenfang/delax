@@ -205,12 +205,14 @@ export component DelayPage inherits Rectangle {
                             param_name: "feedback_l";
                             label: "Feedback";
                             val: ParamBus.read_val("feedback_l");
+                            display_val: ParamBus.read_display_val("feedback_l");
                         }
 
                         ParamKnob {
                             param_name: "wetness";
                             label: "Wetness";
                             val: ParamBus.read_val("wetness");
+                            display_val: ParamBus.read_display_val("wetness");
                         }
                     }
 
@@ -278,12 +280,14 @@ export component DelayPage inherits Rectangle {
                                 param_name: "feedback_l";
                                 label: "FB L";
                                 val: ParamBus.read_val("feedback_l");
+                                display_val: ParamBus.read_display_val("feedback_l");
                             }
 
                             ParamKnob {
                                 param_name: "wetness";
                                 label: "Wetness";
                                 val: ParamBus.read_val("wetness");
+                                display_val: ParamBus.read_display_val("wetness");
                             }
                         }
                     }
@@ -340,12 +344,14 @@ export component DelayPage inherits Rectangle {
                                 param_name: "feedback_r";
                                 label: "FB R";
                                 val: ParamBus.read_val("feedback_r");
+                                display_val: ParamBus.read_display_val("feedback_r");
                             }
 
                             ParamKnob {
                                 param_name: "wetness";
                                 label: "Wetness";
                                 val: ParamBus.read_val("wetness");
+                                display_val: ParamBus.read_display_val("wetness");
                             }
                         }
                     }

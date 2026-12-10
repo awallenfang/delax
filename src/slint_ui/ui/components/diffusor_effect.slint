@@ -29,33 +29,39 @@ export component DiffusorEffect inherits Rectangle {
                 param_name: "dattorro_size";
                 label: "Size";
                 val: ParamBus.read_val("dattorro_size");
+                display_val: ParamBus.read_display_val("dattorro_size");
             }
             ParamKnob {
                 param_name: "dattorro_lushness";
                 label: "Lush";
                 val: ParamBus.read_val("dattorro_lushness");
+                display_val: ParamBus.read_display_val("dattorro_lushness");
             }
             ParamKnob {
                 param_name: "dattorro_brightness";
                 label: "Bright";
                 val: ParamBus.read_val("dattorro_brightness");
+                display_val: ParamBus.read_display_val("dattorro_brightness");
             }
 
             ParamKnob {
                 param_name: "dattorro_decay";
                 label: "Decay";
                 val: ParamBus.read_val("dattorro_decay");
+                display_val: ParamBus.read_display_val("dattorro_decay");
             }
 
             ParamKnob {
                 param_name: "dattorro_pre_delay";
                 label: "Pre Delay";
                 val: ParamBus.read_val("dattorro_pre_delay");
+                display_val: ParamBus.read_display_val("dattorro_pre_delay");
             }
             ParamKnob {
                 param_name: "dattorro_mix";
                 label: "Mix";
                 val: ParamBus.read_val("dattorro_mix");
+                display_val: ParamBus.read_display_val("dattorro_mix");
             }
         }
         VerticalLayout {

@@ -141,12 +141,14 @@ export component EditorPage inherits VerticalLayout {
             param_name: "buffer_len_l";
             label: "Buffer L";
             val: ParamBus.read_val("buffer_len_l");
+            display_val: ParamBus.read_display_val("buffer_len_l");
         }
         if is_stereo:
         ParamKnob {
             param_name: "buffer_len_r";
             label: "Buffer R";
             val: ParamBus.read_val("buffer_len_r");
+            display_val: ParamBus.read_display_val("buffer_len_r");
         }
     }
 }

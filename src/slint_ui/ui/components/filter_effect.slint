@@ -112,11 +112,13 @@ export component FilterEffect inherits Rectangle {
                 param_name: "svf_res_l";
                 label: "Res";
                 val: ParamBus.read_val("svf_res_l");
+                display_val: ParamBus.read_display_val("svf_res_l");
             }
             ParamKnob {
                 param_name: "svf_mix_l";
                 label: "Mix";
                 val: ParamBus.read_val("svf_mix_l");
+                display_val: ParamBus.read_display_val("svf_mix_l");
             }
         }
         if tab == 1:
@@ -137,11 +139,13 @@ export component FilterEffect inherits Rectangle {
                 param_name: "svf_res_r";
                 label: "Res";
                 val: ParamBus.read_val("svf_res_r");
+                display_val: ParamBus.read_display_val("svf_res_r");
             }
             ParamKnob {
                 param_name: "svf_mix_r";
                 label: "Mix";
                 val: ParamBus.read_val("svf_mix_r");
+                display_val: ParamBus.read_display_val("svf_mix_r");
             }
         }
         VerticalLayout {
