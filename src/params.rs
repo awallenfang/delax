@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use nice_plug::prelude::*;
+use splinter::editor::EditorState;
 
 use crate::filter_pipeline::params::PipelineParams;
 use crate::filters::dattorro::DattorroParams;
 use crate::filters::shifter::ShifterParams;
-use crate::slint_ui::editor::{BufferEditorState, EditorState};
+use crate::slint_ui::editor_state::BufferEditorState;
 use crate::{delay_engine::params::EngineParams, filters::params::SVFParams};
 
 #[derive(Params)]

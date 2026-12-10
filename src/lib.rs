@@ -5,7 +5,7 @@ use crate::filter_pipeline::pipeline::FilterPipeline;
 use crate::filters::dattorro::DattorroReverb;
 use crate::filters::{params::SVFFilterMode, shifter::FrequencyShifter};
 use crate::param_cache::ParamCache;
-use crate::slint_ui::editor::DelaxSlintHost;
+use crate::slint_ui::delax_host::DelaxSlintHost;
 use crate::slint_ui::frames::JumpChannelState;
 use splinter::plug::editor::SlintEditor;
 use delay_engine::{
