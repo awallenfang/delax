@@ -1,17 +1,23 @@
-use crate::slint_ui::renderer::WgpuRegistry;
+use crate::gpu::gpu_context::GpuContext;
 use baseview::host::{Host, HostCallbacks};
 use baseview::{HandlerError, WindowSize};
 use nice_plug::context::gui::GuiContext;
 use nice_plug::editor::HostMethods;
 use std::cell::RefCell;
+use std::sync::Arc;
+
+pub trait GpuBackend: From<Arc<GpuContext>> + 'static {}
+
+impl<T: From<Arc<GpuContext>> + 'static> GpuBackend for T {}
 
 pub trait SlintHost: Send + Sync {
     type Component: slint::ComponentHandle + 'static;
+    type Gpu: GpuBackend;
 
-    fn on_init(&self, app: &Self::Component, wgpu: &RefCell<WgpuRegistry>);
+    fn on_init(&self, app: &Self::Component, gpu: &RefCell<Self::Gpu>);
     fn build(&self) -> Result<Self::Component, slint::PlatformError>;
     fn on_event(&self, app: &Self::Component, gui_context: &GuiContext);
-    fn on_frame(&self, app: &Self::Component, wgpu: &RefCell<WgpuRegistry>);
+    fn on_frame(&self, app: &Self::Component, gpu: &RefCell<Self::Gpu>);
     fn on_resized(&self, width: u32, height: u32);
 }
 

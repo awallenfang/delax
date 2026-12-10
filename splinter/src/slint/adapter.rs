@@ -1,14 +1,14 @@
-use crate::slint_ui::slint_con::gl_interface::SlintOpenGLInterface;
+use crate::slint::gl_interface::SlintOpenGLInterface;
 use baseview::WindowContext;
 use slint::platform::femtovg_renderer::FemtoVGRenderer;
 use slint::platform::{Renderer, WindowAdapter};
 use slint::{PhysicalSize, Window};
-use std::cell::{OnceCell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 pub struct SlintAdapter {
     window: Window,
-    pub(crate) renderer: OnceCell<FemtoVGRenderer>,
+    pub(crate) renderer: FemtoVGRenderer,
     size: RefCell<PhysicalSize>,
 }
 
@@ -28,11 +28,9 @@ impl SlintAdapter {
             let gl = SlintOpenGLInterface::new(window_context.clone(), width, height).unwrap();
             let window = Window::new(weak_adapter.clone() as _);
             let renderer = FemtoVGRenderer::new(gl).expect("Femtovg failed to initialize");
-            let cell = OnceCell::new();
-            let _ = cell.set(renderer);
             Self {
                 window,
-                renderer: cell,
+                renderer,
                 size: RefCell::new(PhysicalSize::new(init_w, init_h)),
             }
         })
@@ -56,6 +54,6 @@ impl WindowAdapter for SlintAdapter {
     }
 
     fn renderer(&self) -> &dyn Renderer {
-        self.renderer.get().expect("renderer not initialized")
+        &self.renderer
     }
 }

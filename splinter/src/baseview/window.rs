@@ -1,7 +1,7 @@
-use crate::slint_ui::gpu_context::GpuContext;
-use crate::slint_ui::renderer::WgpuRegistry;
-use crate::slint_ui::slint_con::adapter::SlintAdapter;
-use crate::slint_ui::slint_con::platform::global_platform;
+use crate::gpu::gpu_context::GpuContext;
+use crate::plug::host::GpuBackend;
+use crate::slint::adapter::SlintAdapter;
+use crate::slint::platform::global_platform;
 use baseview::{
     Event, EventStatus, HandlerError, MouseEvent, ScrollDelta, WindowContext, WindowEvent,
     WindowHandler, WindowSize,
@@ -21,27 +21,28 @@ pub(crate) fn map_button(button: baseview::MouseButton) -> Option<platform::Poin
         _ => None,
     }
 }
-pub struct BaseviewWindow<T: slint::ComponentHandle> {
+
+pub struct BaseviewWindow<T: slint::ComponentHandle, R: GpuBackend> {
     adapter: Rc<SlintAdapter>,
     root: RefCell<T>,
     last_pos: RefCell<slint::LogicalPosition>,
-    wgpu_registry: RefCell<WgpuRegistry>,
+    gpu_registry: RefCell<R>,
     scale_factor: Cell<f64>,
-    on_event_closure: Arc<dyn Fn(&T, &RefCell<WgpuRegistry>) + Send + Sync>,
-    on_frame_closure: Arc<dyn Fn(&T, &RefCell<WgpuRegistry>) + Send + Sync>,
-    on_resize_closure: Arc<dyn Fn(&T, &RefCell<WgpuRegistry>, u32, u32) + Send + Sync>,
+    on_event_closure: Arc<dyn Fn(&T, &RefCell<R>) + Send + Sync>,
+    on_frame_closure: Arc<dyn Fn(&T, &RefCell<R>) + Send + Sync>,
+    on_resize_closure: Arc<dyn Fn(&T, &RefCell<R>, u32, u32) + Send + Sync>,
 }
 
-impl<T: slint::ComponentHandle + 'static> BaseviewWindow<T> {
+impl<T: slint::ComponentHandle + 'static, R: GpuBackend> BaseviewWindow<T, R> {
     pub fn new<F>(
         window_context: WindowContext,
         init_width: u32,
         init_height: u32,
         builder: F,
-        on_event: Arc<dyn Fn(&T, &RefCell<WgpuRegistry>) + Send + Sync>,
-        on_frame: Arc<dyn Fn(&T, &RefCell<WgpuRegistry>) + Send + Sync>,
-        on_resize: Arc<dyn Fn(&T, &RefCell<WgpuRegistry>, u32, u32) + Send + Sync>,
-        on_init: Arc<dyn Fn(&T, &RefCell<WgpuRegistry>) + Send + Sync>,
+        on_event: Arc<dyn Fn(&T, &RefCell<R>) + Send + Sync>,
+        on_frame: Arc<dyn Fn(&T, &RefCell<R>) + Send + Sync>,
+        on_resize: Arc<dyn Fn(&T, &RefCell<R>, u32, u32) + Send + Sync>,
+        on_init: Arc<dyn Fn(&T, &RefCell<R>) + Send + Sync>,
     ) -> Result<Self, PlatformError>
     where
         F: FnOnce() -> Result<T, PlatformError>,
@@ -77,20 +78,20 @@ impl<T: slint::ComponentHandle + 'static> BaseviewWindow<T> {
             Err(e) => {
                 eprintln!(
                     "\n\
-                     delax: cannot open its window — no Vulkan GPU driver is available.\n\
+                     cannot open window — no Vulkan GPU driver is available.\n\
                      Detail: {e}\n"
                 );
                 std::process::exit(1);
             }
         };
-        let wgpu_registry = RefCell::new(WgpuRegistry::new(gpu_context.clone()));
-        on_init(&root, &wgpu_registry);
+        let gpu_registry = RefCell::new(R::from(gpu_context.clone()));
+        on_init(&root, &gpu_registry);
 
         Ok(Self {
             adapter,
             root: RefCell::new(root),
             last_pos: RefCell::new(slint::LogicalPosition::new(0., 0.)),
-            wgpu_registry,
+            gpu_registry,
             on_event_closure: on_event.clone(),
             on_frame_closure: on_frame.clone(),
             on_resize_closure: on_resize.clone(),
@@ -98,23 +99,21 @@ impl<T: slint::ComponentHandle + 'static> BaseviewWindow<T> {
         })
     }
 }
-impl<T: slint::ComponentHandle + 'static> WindowHandler for BaseviewWindow<T> {
+impl<T: slint::ComponentHandle + 'static, R: GpuBackend> WindowHandler for BaseviewWindow<T, R> {
     fn on_frame(&self) -> Result<(), HandlerError> {
         {
             let root = self.root.borrow();
-            (self.on_event_closure)(&root, &self.wgpu_registry);
+            (self.on_event_closure)(&root, &self.gpu_registry);
         }
         {
             let root = self.root.borrow();
-            (self.on_frame_closure)(&root, &self.wgpu_registry);
+            (self.on_frame_closure)(&root, &self.gpu_registry);
         }
         platform::update_timers_and_animations();
         self.adapter.window().request_redraw();
 
-        if let Some(renderer) = self.adapter.renderer.get() {
-            if let Err(e) = renderer.render() {
-                eprintln!("Slint render error: {e:?}");
-            }
+        if let Err(e) = self.adapter.renderer.render() {
+            eprintln!("Slint render error: {e:?}");
         }
 
         Ok(())
@@ -130,7 +129,7 @@ impl<T: slint::ComponentHandle + 'static> WindowHandler for BaseviewWindow<T> {
         let logical_w = (phys_w as f64 / scale).round() as u32;
         let logical_h = (phys_h as f64 / scale).round() as u32;
         let root = self.root.borrow();
-        (self.on_resize_closure)(&root, &self.wgpu_registry, logical_w, logical_h);
+        (self.on_resize_closure)(&root, &self.gpu_registry, logical_w, logical_h);
         self.adapter.resize(phys_w, phys_h);
         if (scale - old_scale).abs() > f64::EPSILON {
             self.adapter.window().dispatch_event(

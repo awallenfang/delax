@@ -2,24 +2,14 @@ use crate::delay_engine::jump_builder::{Jump, JumpSegment, Portal};
 use crate::slint_ui::channels::{Channels, Heads};
 use crate::slint_ui::transport::FRAME_STORE;
 
+pub use crate::slint_ui::channels::BufferChannel;
+
 pub const UI_BUFFER_SIZE: usize = 128;
 pub const EDITOR_VIS_SIZE: usize = UI_BUFFER_SIZE * 4;
 pub const WAVE_DECIM: u32 = 256;
 pub const SPEC_DECIM: u32 = 8;
 pub const EDITOR_CHUNK_SAMPLES: usize = 64;
 pub const SPECTRUM_RAW_SIZE: usize = 64;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BufferChannel {
-    Left,
-    Right,
-}
-
-impl BufferChannel {
-    pub fn from_i32(v: i32) -> Self {
-        if v == 0 { Self::Left } else { Self::Right }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct UiFrame {

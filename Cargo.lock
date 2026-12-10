@@ -1333,6 +1333,7 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+ "splinter",
  "syn 3.0.6",
  "transport_macro",
  "triple_buffer",
@@ -5099,6 +5100,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9571ea910ebd84c86af4b3ed27f9dbdc6ad06f17c5f96146b2b671e2976744f"
 dependencies = [
  "bitflags 2.13.2",
+]
+
+[[package]]
+name = "splinter"
+version = "0.1.0"
+dependencies = [
+ "anymap3",
+ "baseview",
+ "crossbeam",
+ "nice-plug",
+ "pollster",
+ "serde",
+ "slint",
+ "triple_buffer",
+ "wgpu",
 ]
 
 [[package]]

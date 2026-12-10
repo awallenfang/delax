@@ -5,12 +5,8 @@ use crate::slint_ui::derived::{JumpCursor, SpectrumState, ratio_to_sample};
 use crate::slint_ui::frames::{BufferChannel, FrameReads};
 use crate::slint_ui::param_component::ParamComponent;
 use crate::slint_ui::param_store;
-use crate::slint_ui::plug_con::host::SlintHost;
 use crate::slint_ui::render;
-use crate::slint_ui::renderer::WgpuRegistry;
 use crate::slint_ui::transport::active_len_for;
-use baseview::dpi::PhysicalSize;
-use crossbeam::atomic::AtomicCell;
 use crossbeam::channel::{Receiver, Sender, unbounded};
 use nice_plug::context::gui::GuiContext;
 use nice_plug::params::Params;
@@ -20,10 +16,14 @@ use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 use slint::private_unstable_api::re_exports::ApproxEq;
 use slint::{PlatformError, SharedString};
+use splinter::plug::host::SlintHost;
+use splinter::gpu::registry::GpuRegistry;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+
+pub use splinter::editor::EditorState;
 
 use crate::delay_engine::jump_builder::{Jump, SegmentEditor};
 
@@ -84,52 +84,7 @@ pub enum UiEvent {
         boundary: i32,
     },
 }
-#[derive(Deserialize, Serialize)]
-pub struct EditorState {
-    #[serde(with = "nice_plug::params::persist::serialize_atomic_cell")]
-    pub editor_size: AtomicCell<(u32, u32)>,
-    pub title: String,
-}
 
-impl Default for EditorState {
-    fn default() -> Self {
-        Self {
-            editor_size: AtomicCell::new((550, 350)),
-            title: String::from("Audio Plugin"),
-        }
-    }
-}
-
-impl EditorState {
-    pub fn new(width: u32, height: u32) -> Self {
-        Self {
-            editor_size: AtomicCell::new((width, height)),
-            title: String::from("Audio Plugin"),
-        }
-    }
-
-    pub fn size(&self) -> (u32, u32) {
-        self.editor_size.load()
-    }
-
-    pub fn physical_size(&self) -> PhysicalSize<u32> {
-        let (w, h) = self.size();
-        PhysicalSize::new(w, h)
-    }
-}
-
-impl<'a> PersistentField<'a, EditorState> for Arc<EditorState> {
-    fn set(&self, new_value: EditorState) {
-        self.editor_size.store(new_value.editor_size.load())
-    }
-
-    fn map<F, R>(&self, f: F) -> R
-    where
-        F: Fn(&EditorState) -> R,
-    {
-        f(self)
-    }
-}
 
 #[derive(Clone, Debug, Default)]
 pub struct DerivedJumps {
@@ -437,7 +392,7 @@ impl DelaxSlintHost {
     fn render_vis(
         &self,
         app: &<DelaxSlintHost as SlintHost>::Component,
-        wgpu: &RefCell<WgpuRegistry>,
+        wgpu: &RefCell<GpuRegistry>,
     ) {
         let Ok(mut ui) = self.ui.lock() else { return };
         let frames = FrameReads::read();
@@ -466,8 +421,9 @@ impl DelaxSlintHost {
 
 impl SlintHost for DelaxSlintHost {
     type Component = slint_ui::AppWindow;
+    type Gpu = GpuRegistry;
 
-    fn on_init(&self, app: &Self::Component, wgpu: &RefCell<WgpuRegistry>) {
+    fn on_init(&self, app: &Self::Component, wgpu: &RefCell<GpuRegistry>) {
         self.render_vis(app, wgpu);
     }
 
@@ -660,7 +616,7 @@ impl SlintHost for DelaxSlintHost {
         self.poll_scaled_editors();
     }
 
-    fn on_frame(&self, app: &Self::Component, wgpu: &RefCell<WgpuRegistry>) {
+    fn on_frame(&self, app: &Self::Component, wgpu: &RefCell<GpuRegistry>) {
         self.sync_params_to_ui(app);
         let Ok(mut ui) = self.ui.lock() else { return };
         let UiConnection { spectrum, jumps } = &mut *ui;

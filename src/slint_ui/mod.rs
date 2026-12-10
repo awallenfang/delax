@@ -1,16 +1,11 @@
-mod baseview_con;
 pub mod bind;
 pub mod channels;
 pub mod derived;
 pub mod editor;
 pub mod elements;
 pub mod frames;
-pub mod gpu_context;
 pub mod param_component;
-pub mod plug_con;
 pub mod render;
-pub mod renderer;
-mod slint_con;
 pub mod transport;
 pub mod uniforms;
 

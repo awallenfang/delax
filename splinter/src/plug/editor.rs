@@ -1,6 +1,5 @@
-use crate::slint_ui::baseview_con::BaseviewWindow;
-use crate::slint_ui::plug_con::host::{SlintHost, to_baseview_host};
-use crate::slint_ui::renderer::WgpuRegistry;
+use crate::baseview::window::BaseviewWindow;
+use crate::plug::host::{SlintHost, to_baseview_host};
 use baseview::Window;
 use baseview::gl::GlConfig;
 use nice_plug::context::gui::GuiContext;
@@ -13,6 +12,11 @@ use std::cell::RefCell;
 use std::error::Error;
 use std::sync::Arc;
 
+/// nice-plug [`Editor`] that hosts a Slint UI inside a baseview window.
+///
+/// Generic over [`SlintHost`], which supplies the Slint component and the GPU
+/// registry. This is the only type a plugin has to name in its
+/// `Plugin::Editor` associated type.
 pub struct SlintEditor<H: SlintHost> {
     host: Arc<H>,
     size: NativeSize<u32>,
@@ -42,29 +46,35 @@ impl<H: SlintHost + 'static> Editor for SlintEditor<H> {
             move || h.build()
         };
         let on_event: Arc<
-            dyn Fn(&<H as SlintHost>::Component, &RefCell<WgpuRegistry>) + Send + Sync,
+            dyn Fn(&<H as SlintHost>::Component, &RefCell<<H as SlintHost>::Gpu>) + Send + Sync,
         > = Arc::new({
             let host = self.host.clone();
             let gui_context = gui_context.clone();
-            move |app, _wgpu| host.on_event(app, &gui_context)
+            move |app, _gpu| host.on_event(app, &gui_context)
         });
         let on_frame: Arc<
-            dyn Fn(&<H as SlintHost>::Component, &RefCell<WgpuRegistry>) + Send + Sync,
+            dyn Fn(&<H as SlintHost>::Component, &RefCell<<H as SlintHost>::Gpu>) + Send + Sync,
         > = Arc::new({
             let host = self.host.clone();
-            move |app, wgpu| host.on_frame(app, wgpu)
+            move |app, gpu| host.on_frame(app, gpu)
         });
         let on_init: Arc<
-            dyn Fn(&<H as SlintHost>::Component, &RefCell<WgpuRegistry>) + Send + Sync,
+            dyn Fn(&<H as SlintHost>::Component, &RefCell<<H as SlintHost>::Gpu>) + Send + Sync,
         > = Arc::new({
             let host = self.host.clone();
-            move |app, wgpu| host.on_init(app, wgpu)
+            move |app, gpu| host.on_init(app, gpu)
         });
         let on_resize: Arc<
-            dyn Fn(&<H as SlintHost>::Component, &RefCell<WgpuRegistry>, u32, u32) + Send + Sync,
+            dyn Fn(
+                    &<H as SlintHost>::Component,
+                    &RefCell<<H as SlintHost>::Gpu>,
+                    u32,
+                    u32,
+                ) + Send
+                + Sync,
         > = Arc::new({
             let host = self.host.clone();
-            move |_app, _wgpu, w, h| host.on_resized(w, h)
+            move |_app, _gpu, w, h| host.on_resized(w, h)
         });
 
         let window = Window::create_with_host(

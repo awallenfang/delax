@@ -1,7 +1,23 @@
-pub use crate::slint_ui::renderer::{ElementId, ElementSpec};
+use std::any::Any;
+
+use splinter::gpu::shader_element::{ElementSpec, ShaderElement, ShaderElementId};
+
+use crate::slint_ui::frames::{EDITOR_VIS_SIZE, UI_BUFFER_SIZE, UiFrame};
 use crate::slint_ui::uniforms::{
-    BufferUniforms, DecayUniforms, DoubleBufferUniforms, SpectrumUniforms,
+    BufferUniforms, DecayUniforms, DoubleBufferUniforms, SpectrumUniforms, buffer_uniform,
+    decay_uniform, editor_buffer_uniform, spectrum_uniform,
 };
+
+pub const SPECTRUM_ID: ShaderElementId = "spectrum";
+pub const DECAY_ID: ShaderElementId = "decay";
+pub const BUFFER_ID: ShaderElementId = "buffer";
+pub const EDITOR_BUFFER_L_ID: ShaderElementId = "editor_buffer_l";
+pub const EDITOR_BUFFER_R_ID: ShaderElementId = "editor_buffer_r";
+
+pub const SPECTRUM_SHADER: &str = include_str!("ui/shaders/spectrum.wgsl");
+pub const DOUBLE_BUFFER_SHADER: &str = include_str!("ui/shaders/double_buffer_vis.wgsl");
+pub const BUFFER_SHADER: &str = include_str!("ui/shaders/buffer_vis.wgsl");
+pub const DECAY_SHADER: &str = include_str!("ui/shaders/decay_vis.wgsl");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditorChannel {
@@ -9,50 +25,221 @@ pub enum EditorChannel {
     Right,
 }
 
-pub const SPECTRUM_SHADER: &str = include_str!("ui/shaders/spectrum.wgsl");
-pub const DOUBLE_BUFFER_SHADER: &str = include_str!("ui/shaders/double_buffer_vis.wgsl");
-pub const BUFFER_SHADER: &str = include_str!("ui/shaders/buffer_vis.wgsl");
-pub const DECAY_SHADER: &str = include_str!("ui/shaders/decay_vis.wgsl");
+pub struct SpectrumElement {
+    u: SpectrumUniforms,
+}
 
-impl ElementId {
-    pub const ALL: &'static [ElementId] = &[
-        ElementId::Spectrum,
-        ElementId::Decay,
-        ElementId::Buffer,
-        ElementId::EditorBufferL,
-        ElementId::EditorBufferR,
-        ElementId::Peak,
-    ];
+impl Default for SpectrumElement {
+    fn default() -> Self {
+        Self {
+            u: spectrum_uniform([0.0; 32]),
+        }
+    }
+}
 
-    pub fn spec(self) -> Option<ElementSpec> {
-        match self {
-            ElementId::Spectrum => Some(ElementSpec {
-                shader: SPECTRUM_SHADER,
-                uniform_size: std::mem::size_of::<SpectrumUniforms>() as u32,
-            }),
-            ElementId::Buffer => Some(ElementSpec {
-                shader: DOUBLE_BUFFER_SHADER,
-                uniform_size: std::mem::size_of::<DoubleBufferUniforms>() as u32,
-            }),
-            ElementId::EditorBufferL | ElementId::EditorBufferR => Some(ElementSpec {
-                shader: BUFFER_SHADER,
-                uniform_size: std::mem::size_of::<BufferUniforms>() as u32,
-            }),
-            ElementId::Decay => Some(ElementSpec {
-                shader: DECAY_SHADER,
-                uniform_size: std::mem::size_of::<DecayUniforms>() as u32,
-            }),
-            _ => None,
+impl SpectrumElement {
+    pub fn set_levels(&mut self, levels: [f32; 32]) {
+        self.u = spectrum_uniform(levels);
+    }
+}
+
+impl ShaderElement for SpectrumElement {
+    fn shader(&self) -> &'static str {
+        SPECTRUM_SHADER
+    }
+
+    fn spec(&self) -> Option<ElementSpec> {
+        Some(ElementSpec {
+            shader: self.shader(),
+            uniform_size: std::mem::size_of::<SpectrumUniforms>() as u32,
+        })
+    }
+
+    fn default_size(&self) -> (u32, u32) {
+        (100, 40)
+    }
+
+    fn uniform(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.u)
+    }
+
+    fn id(&self) -> ShaderElementId {
+        SPECTRUM_ID
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+pub struct BufferWaveElement {
+    u: DoubleBufferUniforms,
+}
+
+impl Default for BufferWaveElement {
+    fn default() -> Self {
+        Self {
+            u: buffer_uniform(&[0.0; UI_BUFFER_SIZE], &[0.0; UI_BUFFER_SIZE], 0.5),
+        }
+    }
+}
+
+impl BufferWaveElement {
+    pub fn set(&mut self, dry: &[f32; UI_BUFFER_SIZE], wet: &[f32; UI_BUFFER_SIZE], wetness: f32) {
+        self.u = buffer_uniform(dry, wet, wetness);
+    }
+}
+
+impl ShaderElement for BufferWaveElement {
+    fn shader(&self) -> &'static str {
+        DOUBLE_BUFFER_SHADER
+    }
+
+    fn spec(&self) -> Option<ElementSpec> {
+        Some(ElementSpec {
+            shader: self.shader(),
+            uniform_size: std::mem::size_of::<DoubleBufferUniforms>() as u32,
+        })
+    }
+
+    fn default_size(&self) -> (u32, u32) {
+        (550, 175)
+    }
+
+    fn uniform(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.u)
+    }
+
+    fn id(&self) -> ShaderElementId {
+        BUFFER_ID
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+pub struct EditorBufferElement {
+    id: ShaderElementId,
+    channel: EditorChannel,
+    u: BufferUniforms,
+}
+
+impl EditorBufferElement {
+    pub fn new_left() -> Self {
+        Self {
+            id: EDITOR_BUFFER_L_ID,
+            channel: EditorChannel::Left,
+            u: editor_buffer_uniform(&[0.0; EDITOR_VIS_SIZE], EditorChannel::Left),
         }
     }
 
-    pub fn default_size(self) -> (u32, u32) {
-        match self {
-            ElementId::Spectrum => (100, 40),
-            ElementId::Buffer => (550, 175),
-            ElementId::EditorBufferL | ElementId::EditorBufferR => (550, 175),
-            ElementId::Decay => (550, 175),
-            _ => (100, 40),
+    pub fn new_right() -> Self {
+        Self {
+            id: EDITOR_BUFFER_R_ID,
+            channel: EditorChannel::Right,
+            u: editor_buffer_uniform(&[0.0; EDITOR_VIS_SIZE], EditorChannel::Right),
         }
+    }
+
+    pub fn set(&mut self, levels: &[f32; EDITOR_VIS_SIZE]) {
+        self.u = editor_buffer_uniform(levels, self.channel);
+    }
+}
+
+impl ShaderElement for EditorBufferElement {
+    fn shader(&self) -> &'static str {
+        BUFFER_SHADER
+    }
+
+    fn spec(&self) -> Option<ElementSpec> {
+        Some(ElementSpec {
+            shader: self.shader(),
+            uniform_size: std::mem::size_of::<BufferUniforms>() as u32,
+        })
+    }
+
+    fn default_size(&self) -> (u32, u32) {
+        (550, 175)
+    }
+
+    fn uniform(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.u)
+    }
+
+    fn id(&self) -> ShaderElementId {
+        self.id
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+pub struct DecayElement {
+    u: DecayUniforms,
+}
+
+impl Default for DecayElement {
+    fn default() -> Self {
+        Self {
+            u: decay_uniform([0.0, 0.0], [0.0, 0.0], 120.0, [0.0, 0.0, 0.0, 0.0]),
+        }
+    }
+}
+
+impl DecayElement {
+    pub fn set(&mut self, frame: &UiFrame, flags: [f32; 4]) {
+        self.u = decay_uniform(
+            [frame.feedback.left, frame.feedback.right],
+            [frame.decay.left, frame.decay.right],
+            frame.bpm,
+            flags,
+        );
+    }
+}
+
+impl ShaderElement for DecayElement {
+    fn shader(&self) -> &'static str {
+        DECAY_SHADER
+    }
+
+    fn spec(&self) -> Option<ElementSpec> {
+        Some(ElementSpec {
+            shader: self.shader(),
+            uniform_size: std::mem::size_of::<DecayUniforms>() as u32,
+        })
+    }
+
+    fn default_size(&self) -> (u32, u32) {
+        (550, 175)
+    }
+
+    fn uniform(&self) -> &[u8] {
+        bytemuck::bytes_of(&self.u)
+    }
+
+    fn id(&self) -> ShaderElementId {
+        DECAY_ID
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }

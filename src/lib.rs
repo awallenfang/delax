@@ -7,7 +7,7 @@ use crate::filters::{params::SVFFilterMode, shifter::FrequencyShifter};
 use crate::param_cache::ParamCache;
 use crate::slint_ui::editor::DelaxSlintHost;
 use crate::slint_ui::frames::JumpChannelState;
-use crate::slint_ui::plug_con::editor::SlintEditor;
+use splinter::plug::editor::SlintEditor;
 use delay_engine::{
     engine::{DelayEngine, DelayInterpolationMode, MAX_DELAY_SECS},
     params::DelayMode,
