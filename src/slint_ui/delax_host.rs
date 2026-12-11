@@ -21,6 +21,55 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+#[cfg(debug_assertions)]
+mod frame_time {
+    use std::cell::RefCell;
+    use std::time::Instant;
+
+    struct Stats {
+        last_report: Instant,
+        frames: u32,
+        sync_us: u64,
+        render_us: u64,
+    }
+
+    impl Stats {
+        fn new() -> Self {
+            Self {
+                last_report: Instant::now(),
+                frames: 0,
+                sync_us: 0,
+                render_us: 0,
+            }
+        }
+    }
+
+    thread_local! {
+        static STATS: RefCell<Stats> = RefCell::new(Stats::new());
+    }
+
+    pub fn report(sync_us: u64, render_us: u64) {
+        STATS.with(|s| {
+            let mut s = s.borrow_mut();
+            s.frames += 1;
+            s.sync_us += sync_us;
+            s.render_us += render_us;
+            let elapsed = s.last_report.elapsed();
+            if elapsed.as_secs_f32() >= 1.0 {
+                let frames = s.frames.max(1) as f64;
+                eprintln!(
+                    "{:.1} fps | avg sync {:.2} ms, render {:.2} ms, total {:.2} ms",
+                    s.frames as f64 / elapsed.as_secs_f64(),
+                    s.sync_us as f64 / frames / 1000.0,
+                    s.render_us as f64 / frames / 1000.0,
+                    (s.sync_us + s.render_us) as f64 / frames / 1000.0,
+                );
+                *s = Stats::new();
+            }
+        });
+    }
+}
+
 pub struct UiConnection {
     spectrum: SpectrumState,
     jumps: JumpCursor,
@@ -268,8 +317,20 @@ impl SlintHost for DelaxSlintHost {
     }
 
     fn on_frame(&self, app: &Self::Component, gpu: &RefCell<GpuRegistry>) {
+        #[cfg(debug_assertions)]
+        let start = std::time::Instant::now();
         self.sync_params_to_ui(app);
+        #[cfg(debug_assertions)]
+        let after_sync = std::time::Instant::now();
         self.render_vis(app, gpu);
+        #[cfg(debug_assertions)]
+        {
+            let after_render = std::time::Instant::now();
+            frame_time::report(
+                after_sync.duration_since(start).as_micros() as u64,
+                after_render.duration_since(after_sync).as_micros() as u64,
+            );
+        }
     }
 
     fn on_resized(&self, width: u32, height: u32) {

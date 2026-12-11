@@ -30,7 +30,7 @@ mod filter_pipeline;
 pub mod filters;
 mod param_cache;
 mod params;
-mod slint_ui;
+pub mod slint_ui;
 
 pub struct Delax {
     params: Arc<DelaxParams>,

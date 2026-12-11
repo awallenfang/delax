@@ -2,6 +2,13 @@ use wgpu::RenderPassDescriptor;
 
 use crate::gpu::{gpu_context::GpuContext, shader_element::ElementSpec};
 
+pub struct PendingReadback {
+    pub(crate) buffer: wgpu::Buffer,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) padded_row: u32,
+    pub(crate) unpadded_row: u32,
+}
 
 
 pub struct GpuRenderer {
@@ -127,7 +134,36 @@ impl GpuRenderer {
         })
     }
 
-    pub fn render(&mut self, w: u32, h: u32, uniforms: &[u8]) {
+    fn readback_buffer(&mut self, needed: u64) -> wgpu::Buffer {
+        if self.readback.is_none() || self.readback_size < needed {
+            self.readback = Some(self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: needed,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            }));
+            self.readback_size = needed;
+        }
+        self.readback.as_ref().unwrap().clone()
+    }
+
+    pub fn resize(&mut self, w: u32, h: u32) {
+        let w = w.max(1);
+        let h = h.max(1);
+        let size = self.texture.size();
+        if size.width != w || size.height != h {
+            self.texture = Self::create_texture(&self.device, w, h);
+        }
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        let s = self.texture.size();
+        (s.width, s.height)
+    }
+
+
+    // Batching rewrite
+    pub fn prepare(&mut self, w: u32, h: u32, uniforms: &[u8]) {
         debug_assert!(
             uniforms.len() % 4 == 0,
             "WGSL uniform data must be 4-byte aligned"
@@ -142,50 +178,34 @@ impl GpuRenderer {
         }
         self.resize(w, h);
         self.queue.write_buffer(&self.uniform_buffer, 0, uniforms);
-
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        {
-            let view = self
-                .texture
-                .create_view(&wgpu::TextureViewDescriptor::default());
-            let mut renderpass = encoder.begin_render_pass(&RenderPassDescriptor {
-                label: None,
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            renderpass.set_pipeline(&self.pipeline);
-            renderpass.set_bind_group(0, &self.bind_group, &[]);
-            renderpass.draw(0..3, 0..1);
-        }
-        self.queue.submit(Some(encoder.finish()));
     }
 
-    fn readback_buffer(&mut self, needed: u64) -> wgpu::Buffer {
-        if self.readback.is_none() || self.readback_size < needed {
-            self.readback = Some(self.device.create_buffer(&wgpu::BufferDescriptor {
-                label: None,
-                size: needed,
-                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-                mapped_at_creation: false,
-            }));
-            self.readback_size = needed;
-        }
-        self.readback.as_ref().unwrap().clone()
+    pub fn encode_render(&self, encoder: &mut wgpu::CommandEncoder) {
+        let view = self
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut renderpass = encoder.begin_render_pass(&RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        renderpass.set_pipeline(&self.pipeline);
+        renderpass.set_bind_group(0, &self.bind_group, &[]);
+        renderpass.draw(0..3, 0..1);
     }
 
-    pub fn to_image(&mut self) -> Option<slint::Image> {
-        use std::sync::atomic::{AtomicBool, Ordering};
+    pub fn encode_readback (&mut self, encoder: &mut wgpu::CommandEncoder) -> PendingReadback {
 
         let size = self.texture.size();
         let (w, h) = (size.width.max(1), size.height.max(1));
@@ -197,7 +217,6 @@ impl GpuRenderer {
 
         let buffer = self.readback_buffer(needed);
 
-        let mut encoder = self.device.create_command_encoder(&Default::default());
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &self.texture,
@@ -219,38 +238,22 @@ impl GpuRenderer {
                 depth_or_array_layers: 1,
             },
         );
-        self.queue.submit(Some(encoder.finish()));
 
-        let mapped = std::sync::Arc::new(AtomicBool::new(false));
-        let mapped_cb = mapped.clone();
-        buffer.slice(..).map_async(wgpu::MapMode::Read, move |_| {
-            mapped_cb.store(true, Ordering::SeqCst);
-        });
-        if self
-            .device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .is_err()
-            || !mapped.load(Ordering::SeqCst)
-        {
-            buffer.unmap();
-            return None;
-        }
+        PendingReadback { buffer, width: w, height: h, padded_row, unpadded_row }
+    }
 
-        let data = match buffer.slice(..).get_mapped_range() {
-            Ok(data) => data,
-            Err(_) => {
-                buffer.unmap();
-                return None;
-            }
-        };
-        let mut pixbuf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(w, h);
+    pub fn collect_image(pending: &PendingReadback) -> Option<slint::Image> {
+        let data = pending.buffer.slice(..).get_mapped_range().ok()?;
+        let mut pixbuf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(
+            pending.width, pending.height,
+        );
         {
             let dst = pixbuf.make_mut_slice();
-            for row in 0..h {
-                let src_start = (row * padded_row) as usize;
-                let src = &data[src_start..src_start + unpadded_row as usize];
-                let dst_start = (row * w) as usize;
-                let dst_row = &mut dst[dst_start..dst_start + w as usize];
+            for row in 0..pending.height {
+                let src_start = (row * pending.padded_row) as usize;
+                let src = &data[src_start..src_start + pending.unpadded_row as usize];
+                let dst_start = (row * pending.width) as usize;
+                let dst_row = &mut dst[dst_start..dst_start + pending.width as usize];
                 for (px, bytes) in dst_row.iter_mut().zip(src.chunks_exact(4)) {
                     *px = slint::Rgba8Pixel {
                         r: bytes[0],
@@ -262,23 +265,9 @@ impl GpuRenderer {
             }
         }
         drop(data);
-        buffer.unmap();
+        pending.buffer.unmap();
 
         Some(slint::Image::from_rgba8(pixbuf))
-    }
-
-    pub fn resize(&mut self, w: u32, h: u32) {
-        let w = w.max(1);
-        let h = h.max(1);
-        let size = self.texture.size();
-        if size.width != w || size.height != h {
-            self.texture = Self::create_texture(&self.device, w, h);
-        }
-    }
-
-    pub fn size(&self) -> (u32, u32) {
-        let s = self.texture.size();
-        (s.width, s.height)
     }
 }
 

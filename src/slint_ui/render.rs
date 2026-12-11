@@ -17,38 +17,29 @@ pub fn render_textures(
     ensure_registered(registry);
 
     let (wetness, decay_flags) = read_render_params();
+    if let Some(el) = registry.element_mut_as::<SpectrumElement>(SPECTRUM_ID) { el.set_levels(spectrum.levels()); }
+    if let Some(el) = registry.element_mut_as::<BufferWaveElement>(BUFFER_ID) { el.set(&frames.wave.dry, &frames.wave.wet, wetness); }
+    if let Some(el) = registry.element_mut_as::<EditorBufferElement>(EDITOR_BUFFER_L_ID) { el.set(&frames.editor.levels_l); }
+    if let Some(el) = registry.element_mut_as::<EditorBufferElement>(EDITOR_BUFFER_R_ID) { el.set(&frames.editor.levels_r); }
+    if let Some(el) = registry.element_mut_as::<DecayElement>(DECAY_ID) { el.set(&frames.frame, decay_flags); }
 
-    if let Some(el) = registry.element_mut_as::<SpectrumElement>(SPECTRUM_ID) {
-        el.set_levels(spectrum.levels());
-    }
-    if let Some(el) = registry.element_mut_as::<BufferWaveElement>(BUFFER_ID) {
-        el.set(&frames.wave.dry, &frames.wave.wet, wetness);
-    }
-    if let Some(el) = registry.element_mut_as::<EditorBufferElement>(EDITOR_BUFFER_L_ID) {
-        el.set(&frames.editor.levels_l);
-    }
-    if let Some(el) = registry.element_mut_as::<EditorBufferElement>(EDITOR_BUFFER_R_ID) {
-        el.set(&frames.editor.levels_r);
-    }
-    if let Some(el) = registry.element_mut_as::<DecayElement>(DECAY_ID) {
-        el.set(&frames.frame, decay_flags);
+
+    let ids = [SPECTRUM_ID, BUFFER_ID, EDITOR_BUFFER_L_ID, EDITOR_BUFFER_R_ID, DECAY_ID];
+    let images = registry.render_to_images(&ids);
+    if images.is_empty() {
+        return; // nothing changed -> skip set_textures
     }
 
     let mut textures = app.get_textures();
-    if let Some(image) = registry.render_to_image(SPECTRUM_ID) {
-        textures.spectrum = image.into();
-    }
-    if let Some(image) = registry.render_to_image(BUFFER_ID) {
-        textures.buffer = image.into();
-    }
-    if let Some(image) = registry.render_to_image(EDITOR_BUFFER_L_ID) {
-        textures.editor_buffer_l = image.into();
-    }
-    if let Some(image) = registry.render_to_image(EDITOR_BUFFER_R_ID) {
-        textures.editor_buffer_r = image.into();
-    }
-    if let Some(image) = registry.render_to_image(DECAY_ID) {
-        textures.decay = image.into();
+    for (id, image) in images {
+        match id {
+            SPECTRUM_ID => textures.spectrum = image.into(),
+            BUFFER_ID => textures.buffer = image.into(),
+            EDITOR_BUFFER_L_ID => textures.editor_buffer_l = image.into(),
+            EDITOR_BUFFER_R_ID => textures.editor_buffer_r = image.into(),
+            DECAY_ID => textures.decay = image.into(),
+            _ => {}
+        }
     }
     app.set_textures(textures);
 }

@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::sync::atomic::Ordering;
+use std::{collections::HashMap, sync::atomic::AtomicBool};
 use std::sync::Arc;
 
 use crate::gpu::{
@@ -101,15 +102,54 @@ impl GpuRegistry {
         true
     }
 
-    pub fn render_to_image(&mut self, id: ShaderElementId) -> Option<slint::Image> {
-        let registered = self.elements.get_mut(&id)?;
-        if registered.uniform_cache.as_deref() == Some(registered.element.uniform()) {
-            return None;
+    pub fn render_to_images(&mut self, ids: &[ShaderElementId]) -> Vec<(ShaderElementId, slint::Image)> {
+        let mut encoder = self.ctx.device().create_command_encoder(&Default::default());
+        let mut pending: Vec<(ShaderElementId, crate::gpu::renderer::PendingReadback)> = Vec::new();
+
+        // Check for dirty entries
+        for &id in ids {
+            let Some(registered) = self.elements.get_mut(&id) else { continue };
+            if registered.uniform_cache.as_deref() == Some(registered.element.uniform()) { continue; }
+
+            let uniform = registered.element.uniform().to_vec();
+            let (w, h) = registered.size;
+            registered.renderer.prepare(w, h, &uniform);
+            registered.renderer.encode_render(&mut encoder);
+            let rb = registered.renderer.encode_readback(&mut encoder);
+            registered.uniform_cache = Some(uniform);
+            pending.push((id, rb));
         }
-        let uniform = registered.element.uniform().to_vec();
-        let (w, h) = registered.size;
-        registered.renderer.render(w, h, &uniform);
-        registered.uniform_cache = Some(uniform);
-        registered.renderer.to_image()
+        if pending.is_empty() {
+            return Vec::new();
+        }
+
+        self.ctx.queue().submit(Some(encoder.finish()));
+
+        let mut flags = Vec::with_capacity(pending.len());
+        for (_, rb) in &pending {
+            let flag = Arc::new(AtomicBool::new(false));
+            let cb = flag.clone();
+            rb.buffer.slice(..).map_async(wgpu::MapMode::Read, move |_| {
+                cb.store(true, Ordering::SeqCst);
+            });
+            flags.push(flag);
+        }
+        if self.ctx.device().poll(wgpu::PollType::wait_indefinitely()).is_err() {
+            for (_, rb) in &pending { rb.buffer.unmap(); }
+            return Vec::new();
+        }
+
+        // Collect images
+        let mut out = Vec::with_capacity(pending.len());
+        for ((id, rb), flag) in pending.into_iter().zip(flags) {
+            if !flag.load(Ordering::SeqCst) {
+                rb.buffer.unmap();
+                continue;
+            }
+            if let Some(img) = GpuRenderer::collect_image(&rb) {
+                out.push((id, img));
+            }
+        }
+        out
     }
 }
