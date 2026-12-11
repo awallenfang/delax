@@ -6,7 +6,7 @@ use crate::slint_ui::editor_state::Validate;
 use crate::slint_ui::events::UiEvent;
 use crate::slint_ui::frames::{BufferChannel, FrameReads};
 use crate::slint_ui::param_component::ParamComponent;
-use crate::slint_ui::param_store;
+use crate::slint_ui::param_bus;
 use crate::slint_ui::render;
 use crate::slint_ui::transport::active_len_for;
 use crossbeam::channel::{Receiver, Sender, unbounded};
@@ -53,7 +53,7 @@ impl DelaxSlintHost {
             let display_val =
                 unsafe { SharedString::from(param_ptr.normalized_value_to_string(val, true)) };
 
-            param_store()
+            param_bus::param_store()
                 .write()
                 .unwrap()
                 .insert(p_id.clone(), (val, display_val));
@@ -72,54 +72,58 @@ impl DelaxSlintHost {
     }
 
     fn sync_params_to_ui(&self, app: &slint_ui::AppWindow) {
+        self.sync_param_values(app);
+        self.sync_timing_factors(app);
+    }
+
+    fn sync_param_values(&self, app: &slint_ui::AppWindow) {
         use slint_ui::param_component::ParamComponent;
 
-        for (p_id, param_ptr) in self.param_index.iter() {
-            let val = unsafe { param_ptr.unmodulated_normalized_value() };
+        for (id, ptr) in &self.param_index {
+            let value = unsafe { ptr.unmodulated_normalized_value() };
+            let display = param_bus::read_param(id)
+                .filter(|(cached, _)| cached.approx_eq(&value))
+                .map(|(_, display)| display)
+                .unwrap_or_else(|| unsafe {
+                    SharedString::from(ptr.normalized_value_to_string(value, true))
+                });
 
-            // Check the cache before doing string stuff, set_param_from_host updates the cache
-            let cached = param_store().read().unwrap().get(p_id).cloned();
-            let display_val = match cached {
-                Some((cache_val, cache_display)) if cache_val.approx_eq(&val) => cache_display,
-                _ => unsafe { SharedString::from(param_ptr.normalized_value_to_string(val, true)) },
-            };
             <slint_ui::AppWindow as ParamComponent<DelaxParams>>::set_param_from_host(
-                app,
-                p_id,
-                val,
-                display_val,
+                app, id, value, display,
             );
         }
+    }
 
-        // TODO: Very dirty way of generating the labels. This should be done together somewhere with the params
-        let count_l = self.params.delay_params.delay_note_l.value();
-        let div_l = self.params.delay_params.delay_div_l.value();
-        let factor_l = div_l.factor();
-        let suffix_l = div_l.suffix();
-        let display_l = {
-            let c = (count_l * 10.0).round() / 10.0;
-            if c.fract().abs() < 0.0005 {
-                format!("{} {}", c as i32, suffix_l)
-            } else {
-                format!("{:.1} {}", c, suffix_l)
-            }
-        };
-        app.set_timing_display_l(display_l.into());
-        app.set_timing_factor_l(factor_l);
-        let count_r = self.params.delay_params.delay_note_r.value();
-        let div_r = self.params.delay_params.delay_div_r.value();
-        let factor_r = div_r.factor();
-        let suffix_r = div_r.suffix();
-        let display_r = {
-            let c = (count_r * 10.0).round() / 10.0;
-            if c.fract().abs() < 0.0005 {
-                format!("{} {}", c as i32, suffix_r)
-            } else {
-                format!("{:.1} {}", c, suffix_r)
-            }
-        };
-        app.set_timing_display_r(display_r.into());
-        app.set_timing_factor_r(factor_r);
+    fn sync_timing_factors(&self, app: &slint_ui::AppWindow) {
+        app.set_timing_factor_l(self.params.delay_params.delay_div_l.value().factor());
+        app.set_timing_factor_r(self.params.delay_params.delay_div_r.value().factor());
+    }
+
+    fn set_param(gui_context: &GuiContext, ptr: ParamPtr, normalized: f32) {
+        unsafe {
+            gui_context.raw_begin_set_parameter(ptr);
+            gui_context.raw_set_parameter_normalized(ptr, normalized);
+            gui_context.raw_end_set_parameter(ptr);
+        }
+    }
+
+    fn edit_buffer(
+        &self,
+        channel: i32,
+        validate: Validate,
+        edit: impl FnOnce(&mut crate::delay_engine::jump_builder::SegmentEditor, usize) -> bool,
+    ) {
+        let ch = BufferChannel::from_i32(channel);
+        let len = active_len_for(ch);
+        if len == 0 {
+            return;
+        }
+        let state = &self.params.buffer_editor_state;
+        let mut editor = state.editor_for(ch, len);
+        if !edit(&mut editor, len) {
+            return;
+        }
+        state.store_editor_with(ch, editor, validate);
     }
 
     fn render_vis(
@@ -170,24 +174,12 @@ impl SlintHost for DelaxSlintHost {
     }
 
     fn on_event(&self, _app: &Self::Component, gui_context: &GuiContext) {
-        let target = |channel: i32| {
-            let ch = BufferChannel::from_i32(channel);
-            let len = active_len_for(ch);
-            (len > 0).then_some((ch, len))
-        };
         while let Ok(event) = self.event_rx.try_recv() {
             match event {
                 UiEvent::ParamChanged { id, value } => {
                     let normalized = value.clamp(0.0, 1.0);
-                    for (param_id, ptr) in self.param_index.iter() {
-                        if param_id == &id {
-                            unsafe {
-                                gui_context.raw_begin_set_parameter(*ptr);
-                                gui_context.raw_set_parameter_normalized(*ptr, normalized);
-                                gui_context.raw_end_set_parameter(*ptr);
-                            }
-                            break;
-                        }
+                    if let Some((_, ptr)) = self.param_index.iter().find(|(param_id, _)| *param_id == &id) {
+                        Self::set_param(gui_context, *ptr, normalized);
                     }
                 }
                 UiEvent::SetDiv {
@@ -199,31 +191,16 @@ impl SlintHost for DelaxSlintHost {
                     let norm = NoteDiv::from_factor(factor).to_norm();
                     for (param_id, ptr) in self.param_index.iter() {
                         if param_id == &div_id {
-                            unsafe {
-                                gui_context.raw_begin_set_parameter(*ptr);
-                                gui_context.raw_set_parameter_normalized(*ptr, norm);
-                                gui_context.raw_end_set_parameter(*ptr);
-                            }
+                            Self::set_param(gui_context, *ptr, norm);
                         }
                         if param_id == &bpm_id {
-                            unsafe {
-                                gui_context.raw_begin_set_parameter(*ptr);
-                                gui_context.raw_set_parameter_normalized(*ptr, 1.0);
-                                gui_context.raw_end_set_parameter(*ptr);
-                            }
+                            Self::set_param(gui_context, *ptr, 1.0);
                         }
                     }
                 }
                 UiEvent::SetTimeMode { bpm_id } => {
-                    for (param_id, ptr) in self.param_index.iter() {
-                        if param_id == &bpm_id {
-                            unsafe {
-                                gui_context.raw_begin_set_parameter(*ptr);
-                                gui_context.raw_set_parameter_normalized(*ptr, 0.0);
-                                gui_context.raw_end_set_parameter(*ptr);
-                            }
-                            break;
-                        }
+                    if let Some((_, ptr)) = self.param_index.iter().find(|(param_id, _)| *param_id == &bpm_id) {
+                        Self::set_param(gui_context, *ptr, 0.0);
                     }
                 }
                 UiEvent::SetEffectOrder { order } => {
@@ -235,114 +212,55 @@ impl SlintHost for DelaxSlintHost {
                     channel,
                     first_id,
                     second_id,
-                } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    if !editor.swap_segments(first_id.max(0) as usize, second_id.max(0) as usize) {
-                        continue;
-                    }
-                    state.store_editor(ch, editor);
-                }
+                } => self.edit_buffer(channel, Validate::Always, |editor, _len| {
+                    editor.swap_segments(first_id.max(0) as usize, second_id.max(0) as usize)
+                }),
                 UiEvent::MoveSegmentBoundary {
                     channel,
                     boundary,
                     pos,
-                } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    if !editor.move_boundary(boundary.max(0) as usize, ratio_to_sample(pos, len)) {
-                        continue;
-                    }
-                    state.store_editor_with(ch, editor, Validate::Never);
-                }
+                } => self.edit_buffer(channel, Validate::Never, |editor, len| {
+                    editor.move_boundary(boundary.max(0) as usize, ratio_to_sample(pos, len))
+                }),
                 UiEvent::UngluePortal { channel, boundary } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    if !editor.unglue(boundary.max(0) as usize) {
-                        continue;
-                    }
-                    state.store_editor(ch, editor);
+                    self.edit_buffer(channel, Validate::Always, |editor, _len| {
+                        editor.unglue(boundary.max(0) as usize)
+                    })
                 }
                 UiEvent::MovePortalExit {
                     channel,
                     boundary,
                     pos,
-                } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    if !editor.move_exit(boundary.max(0) as usize, ratio_to_sample(pos, len)) {
-                        continue;
-                    }
-                    state.store_editor(ch, editor);
-                }
+                } => self.edit_buffer(channel, Validate::Always, |editor, len| {
+                    editor.move_exit(boundary.max(0) as usize, ratio_to_sample(pos, len))
+                }),
                 UiEvent::MovePortalEntry {
                     channel,
                     boundary,
                     pos,
-                } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    if !editor.move_entry(boundary.max(0) as usize, ratio_to_sample(pos, len)) {
-                        continue;
-                    }
-                    state.store_editor(ch, editor);
-                }
+                } => self.edit_buffer(channel, Validate::Always, |editor, len| {
+                    editor.move_entry(boundary.max(0) as usize, ratio_to_sample(pos, len))
+                }),
                 UiEvent::ReweldPortal { channel, boundary } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    if !editor.reweld(boundary.max(0) as usize) {
-                        continue;
-                    }
-                    state.store_editor(ch, editor);
+                    self.edit_buffer(channel, Validate::Always, |editor, _len| {
+                        editor.reweld(boundary.max(0) as usize)
+                    })
                 }
                 UiEvent::PresetSplit { channel, splits } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    editor.preset_split(splits.max(1) as u32);
-                    state.store_editor(ch, editor);
+                    self.edit_buffer(channel, Validate::Always, |editor, _len| {
+                        editor.preset_split(splits.max(1) as u32);
+                        true
+                    })
                 }
                 UiEvent::SplitSegment { channel, segment } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    if !editor.split_segment(segment.max(0) as usize) {
-                        continue;
-                    }
-                    state.store_editor(ch, editor);
+                    self.edit_buffer(channel, Validate::Always, |editor, _len| {
+                        editor.split_segment(segment.max(0) as usize)
+                    })
                 }
                 UiEvent::MergeSegments { channel, boundary } => {
-                    let Some((ch, len)) = target(channel) else {
-                        continue;
-                    };
-                    let state = &self.params.buffer_editor_state;
-                    let mut editor = state.editor_for(ch, len);
-                    if !editor.merge_segments(boundary.max(0) as usize) {
-                        continue;
-                    }
-                    state.store_editor(ch, editor);
+                    self.edit_buffer(channel, Validate::Always, |editor, _len| {
+                        editor.merge_segments(boundary.max(0) as usize)
+                    })
                 }
             }
         }

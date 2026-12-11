@@ -12,12 +12,22 @@ export component Timing inherits VerticalLayout {
     in property <bool> enabled: true;
 
     in property <float> selected_factor: 1.0;
-    in property <string> note_display: "2 16th";
 
     in property <string> bpm_param: "bpm_bound_l";
     in property <string> ms_param: "delay_l";
     in property <string> note_param: "delay_note_l";
     in property <string> div_param: "delay_div_l";
+
+    property <string> div-suffix:
+        abs(root.selected_factor - 1.0) < 0.01 ? "16th" :
+        abs(root.selected_factor - 2.0) < 0.01 ? "8th" :
+        abs(root.selected_factor - 4.0) < 0.01 ? "1/4" : "1/2";
+    // delay_note_* params are normalized (0..1) over a 0..8 linear range
+    property <float> note-count: root.time_16th * 8.0;
+    property <float> rounded-count: Math.round(root.note-count * 10.0) / 10.0;
+    property <int> whole-count: Math.round(root.rounded-count);
+    property <bool> is-whole-count: abs(root.rounded-count - root.whole-count) < 0.0005;
+    property <string> note_display: root.is-whole-count ? "\{root.whole-count} \{root.div-suffix}" : "\{root.rounded-count} \{root.div-suffix}";
 
     spacing: Metrics.gap-buttons;
     alignment: center;

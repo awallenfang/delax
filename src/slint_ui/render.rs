@@ -14,17 +14,15 @@ pub fn render_textures(
     frames: &FrameReads,
     spectrum: &SpectrumState,
 ) {
-    registry.register(SpectrumElement::default());
-    registry.register(BufferWaveElement::default());
-    registry.register(EditorBufferElement::new_left());
-    registry.register(EditorBufferElement::new_right());
-    registry.register(DecayElement::default());
+    ensure_registered(registry);
+
+    let (wetness, decay_flags) = read_render_params();
 
     if let Some(el) = registry.element_mut_as::<SpectrumElement>(SPECTRUM_ID) {
         el.set_levels(spectrum.levels());
     }
     if let Some(el) = registry.element_mut_as::<BufferWaveElement>(BUFFER_ID) {
-        el.set(&frames.wave.dry, &frames.wave.wet, wetness_from_params());
+        el.set(&frames.wave.dry, &frames.wave.wet, wetness);
     }
     if let Some(el) = registry.element_mut_as::<EditorBufferElement>(EDITOR_BUFFER_L_ID) {
         el.set(&frames.editor.levels_l);
@@ -32,10 +30,10 @@ pub fn render_textures(
     if let Some(el) = registry.element_mut_as::<EditorBufferElement>(EDITOR_BUFFER_R_ID) {
         el.set(&frames.editor.levels_r);
     }
-    let flags = decay_flags();
     if let Some(el) = registry.element_mut_as::<DecayElement>(DECAY_ID) {
-        el.set(&frames.frame, flags);
+        el.set(&frames.frame, decay_flags);
     }
+
     let mut textures = app.get_textures();
     if let Some(image) = registry.render_to_image(SPECTRUM_ID) {
         textures.spectrum = image.into();
@@ -55,31 +53,31 @@ pub fn render_textures(
     app.set_textures(textures);
 }
 
-fn decay_flags() -> [f32;4] {
-    let store = crate::slint_ui::param_store().read().unwrap();
-    let is_stereo = store.get("stereo").map(|(v, _)| *v > 0.3).unwrap_or(false);
-    let is_ping_pong = store.get("stereo").map(|(v, _)| *v > 0.8).unwrap_or(false);
-    let bpm_bound_l = store
-        .get("bpm_bound_l")
-        .map(|(v, _)| *v > 0.5)
-        .unwrap_or(false);
-    let bpm_bound_r = store
-        .get("bpm_bound_r")
-        .map(|(v, _)| *v > 0.5)
-        .unwrap_or(false);
-    [
-        is_stereo as u8 as f32,
-        is_ping_pong as u8 as f32,
-        bpm_bound_l as u8 as f32,
-        bpm_bound_r as u8 as f32,
-    ]
+fn ensure_registered(registry: &mut GpuRegistry) {
+    if registry.contains(SPECTRUM_ID) {
+        return;
+    }
+    registry.register(SpectrumElement::default());
+    registry.register(BufferWaveElement::default());
+    registry.register(EditorBufferElement::new_left());
+    registry.register(EditorBufferElement::new_right());
+    registry.register(DecayElement::default());
 }
 
-fn wetness_from_params() -> f32 {
-    crate::slint_ui::param_store()
-        .read()
-        .unwrap()
-        .get("wetness")
-        .map(|(v, _)| *v)
-        .unwrap_or(0.5)
+fn read_render_params() -> (f32, [f32; 4]) {
+    crate::slint_ui::param_bus::with_param_store(|store| {
+        let wetness = store.get("wetness").map(|(v, _)| *v).unwrap_or(0.5);
+        let stereo = store.get("stereo").map(|(v, _)| *v).unwrap_or(0.0);
+        let bpm_bound_l = store.get("bpm_bound_l").map(|(v, _)| *v > 0.5).unwrap_or(false);
+        let bpm_bound_r = store.get("bpm_bound_r").map(|(v, _)| *v > 0.5).unwrap_or(false);
+        (
+            wetness,
+            [
+                (stereo > 0.3) as u8 as f32,
+                (stereo > 0.8) as u8 as f32,
+                bpm_bound_l as u8 as f32,
+                bpm_bound_r as u8 as f32,
+            ],
+        )
+    })
 }

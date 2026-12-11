@@ -18,6 +18,18 @@ fn defaults_store() -> &'static RwLock<HashMap<String, f32>> {
     DEFAULTS_STORE.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
+pub fn with_param_store<R>(f: impl FnOnce(&HashMap<String, (f32, SharedString)>) -> R) -> R {
+    f(&param_store().read().unwrap())
+}
+
+pub fn read_param(id: &str) -> Option<(f32, SharedString)> {
+    param_store().read().unwrap().get(id).cloned()
+}
+
+pub fn read_default(id: &str) -> f32 {
+    defaults_store().read().unwrap().get(id).copied().unwrap_or(0.0)
+}
+
 impl<P> ParamComponent<P> for AppWindow
 where
     P: Params + 'static,
@@ -147,31 +159,14 @@ where
             });
         }
         bus.on_get_val_by_key(|key, _version| {
-            param_store()
-                .read()
-                .unwrap()
-                .get(key.as_str())
-                .cloned()
-                .unwrap_or((0.0, SharedString::from("0.0")))
-                .0
+            read_param(key.as_str()).map(|(v, _)| v).unwrap_or(0.0)
         });
         bus.on_get_display_val_by_key(|key, _version| {
-            param_store()
-                .read()
-                .unwrap()
-                .get(key.as_str())
-                .cloned()
-                .unwrap_or((0.0, SharedString::from("0.0")))
-                .1
+            read_param(key.as_str())
+                .map(|(_, s)| s)
+                .unwrap_or_else(|| SharedString::from("0.0"))
         });
-        bus.on_get_default_by_key(|key| {
-            defaults_store()
-                .read()
-                .unwrap()
-                .get(key.as_str())
-                .cloned()
-                .unwrap_or(0.0)
-        });
+        bus.on_get_default_by_key(|key| read_default(key.as_str()));
 
         let drag_api = self.global::<DragApi>();
         drag_api.on_string_to_transfer(Into::into);

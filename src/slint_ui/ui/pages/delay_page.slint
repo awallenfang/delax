@@ -26,8 +26,6 @@ export component DelayPage inherits Rectangle {
     in-out property <bool> is_ping_pong: false;
     in-out property <bool> is_bpm_bound_l: false;
     in-out property <bool> is_bpm_bound_r: false;
-    in-out property <string> timing_display_l: "2 16th";
-    in-out property <string> timing_display_r: "2 16th";
     in-out property <float> timing_factor_l: 1.0;
     in-out property <float> timing_factor_r: 1.0;
     in-out property <float> bpm: 120.0;
@@ -188,7 +186,6 @@ export component DelayPage inherits Rectangle {
                             note_param: "delay_note_l";
                             div_param: "delay_div_l";
                             selected_factor: root.timing_factor_l;
-                            note_display: root.timing_display_l;
                             time_ms: ParamBus.read_val("delay_l");
                             display_time_ms: ParamBus.read_display_val("delay_l");
                             time_16th: ParamBus.read_val("delay_note_l");
@@ -263,7 +260,6 @@ export component DelayPage inherits Rectangle {
                                 note_param: "delay_note_l";
                                 div_param: "delay_div_l";
                                 selected_factor: root.timing_factor_l;
-                                note_display: root.timing_display_l;
                                 time_ms: ParamBus.read_val("delay_l");
                                 display_time_ms: ParamBus.read_display_val("delay_l");
                                 time_16th: ParamBus.read_val("delay_note_l");
@@ -327,7 +323,6 @@ export component DelayPage inherits Rectangle {
                                 note_param: "delay_note_r";
                                 div_param: "delay_div_r";
                                 selected_factor: root.timing_factor_r;
-                                note_display: root.timing_display_r;
                                 time_ms: ParamBus.read_val("delay_r");
                                 display_time_ms: ParamBus.read_display_val("delay_r");
                                 time_16th: ParamBus.read_val("delay_note_r");
