@@ -5246,6 +5246,7 @@ dependencies = [
  "anymap3",
  "baseview",
  "crossbeam",
+ "keyboard-types",
  "nice-plug",
  "pollster",
  "serde",

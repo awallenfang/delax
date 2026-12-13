@@ -22,6 +22,29 @@ pub(crate) fn map_button(button: baseview::MouseButton) -> Option<platform::Poin
     }
 }
 
+fn map_key(key: &keyboard_types::Key) -> Option<slint::SharedString> {
+    use keyboard_types::{Key, NamedKey};
+    Some(match key {
+        Key::Character(s) => s.as_str().into(),
+        Key::Named(named) => match named {
+            NamedKey::Shift => slint::platform::Key::Shift.into(),
+            NamedKey::Control => slint::platform::Key::Control.into(),
+            NamedKey::Alt => slint::platform::Key::Alt.into(),
+            NamedKey::AltGraph => slint::platform::Key::AltGr.into(),
+            NamedKey::Meta => slint::platform::Key::Meta.into(),
+            NamedKey::Escape => slint::platform::Key::Escape.into(),
+            NamedKey::Enter => slint::platform::Key::Return.into(),
+            NamedKey::Backspace => slint::platform::Key::Backspace.into(),
+            NamedKey::Tab => slint::platform::Key::Tab.into(),
+            NamedKey::ArrowLeft => slint::platform::Key::LeftArrow.into(),
+            NamedKey::ArrowRight => slint::platform::Key::RightArrow.into(),
+            NamedKey::ArrowUp => slint::platform::Key::UpArrow.into(),
+            NamedKey::ArrowDown => slint::platform::Key::DownArrow.into(),
+            _ => return None,
+        },
+    })
+}
+
 pub struct BaseviewWindow<T: slint::ComponentHandle, R: GpuBackend> {
     adapter: Rc<SlintAdapter>,
     root: RefCell<T>,
@@ -71,6 +94,7 @@ impl<T: slint::ComponentHandle + 'static, R: GpuBackend> BaseviewWindow<T, R> {
                     phys.height as f32 / scale as f32,
                 ),
             });
+            adapter.window().dispatch_event(platform::WindowEvent::WindowActiveChanged(true));
         }
 
         let gpu_context = match GpuContext::ensure_initialized() {
@@ -220,9 +244,17 @@ impl<T: slint::ComponentHandle + 'static, R: GpuBackend> WindowHandler for Basev
                     EventStatus::Ignored
                 }
             }
-            Event::Keyboard(keyboard_event) => {
-                let _ = keyboard_event;
-                EventStatus::Ignored
+            Event::Keyboard(event) => {
+                let Some(text) = map_key(&event.key) else { return EventStatus::Ignored };
+                let slint_event = match event.state {
+                    keyboard_types::KeyState::Down if event.repeat => {
+                        slint::platform::WindowEvent::KeyPressRepeated { text }
+                    }
+                    keyboard_types::KeyState::Down => slint::platform::WindowEvent::KeyPressed { text },
+                    keyboard_types::KeyState::Up => slint::platform::WindowEvent::KeyReleased { text },
+                };
+                self.adapter.window().dispatch_event(slint_event);
+                EventStatus::Captured
             }
             _ => EventStatus::Ignored,
         }

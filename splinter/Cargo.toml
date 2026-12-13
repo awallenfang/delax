@@ -20,5 +20,5 @@ triple_buffer = "9.0.0"
 anymap3 = "1.1.0"
 wgpu = { version = "30.0.1", features = ["vulkan-portability"] }
 pollster = "1.0.1"
-
+keyboard-types = "0.8"
 

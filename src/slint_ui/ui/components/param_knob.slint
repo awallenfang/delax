@@ -42,7 +42,7 @@ export component ParamKnob inherits VerticalLayout {
         Text {
             text: display_val;
             color: root.enabled ? Palette.text : Palette.text-muted;
-            y: 37px;
+            y: 41px;
             horizontal-alignment: center;
             font-size: Metrics.fs-info;
         }
@@ -50,12 +50,16 @@ export component ParamKnob inherits VerticalLayout {
             mouse-cursor: self.pressed ? grabbing : grab;
             enabled: root.enabled;
             property <float> last_val;
+            property <float> speed;
             property <Click> start_click;
 
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
                     self.start_click = { x:self.mouse-x, y:self.mouse-y };
                     self.last_val = root.val;
+                }
+                if (self.pressed && (event.kind == PointerEventKind.down || event.kind == PointerEventKind.move)) {
+                    self.speed = event.modifiers.alt ? 0.25 : (event.modifiers.shift ? 0.5 : 1.0);
                 }
             }
 
@@ -67,8 +71,8 @@ export component ParamKnob inherits VerticalLayout {
 
             scroll-event(event) => {
                 if (!root.enabled) { return reject; }
-                let speed = event.modifiers.alt ? 0.25 : (event.modifiers.shift ? 4.0 : 1.0);
-                let delta = event.delta-y / root.drag_sense * (root.maximum - root.minimum) * speed;
+                let scroll_speed = event.modifiers.alt ? 0.25 : (event.modifiers.shift ? 0.5 : 1.0);
+                let delta = event.delta-y / root.drag_sense * (root.maximum - root.minimum) * scroll_speed;
                 let new_val = clamp(root.val + delta, root.minimum, root.maximum);
                 ParamBus.param_changed(root.param_name, new_val);
                 root.val = new_val;
@@ -78,70 +82,69 @@ export component ParamKnob inherits VerticalLayout {
             moved => {
                 if (self.enabled && self.pressed) {
                     let delta_y = self.start_click.y - self.mouse-y;
-                    let delta_val = (delta_y / root.drag_sense) * (root.maximum - root.minimum);
+                    let delta_val = (delta_y / root.drag_sense) * (root.maximum - root.minimum) * speed;
                     let new_val = clamp(self.last_val + delta_val, root.minimum, root.maximum);
                     ParamBus.param_changed(root.param_name, new_val);
                     root.val = new_val;
                 }
             }
         }
-       Path {
-           viewbox-width: 1;
-           viewbox-height: 1;
-           width: parent.width;
-           height: parent.height;
-           stroke-width: knob_rect.arc_width;
-           stroke: root.enabled ? Palette.secondary : Palette.secondary-muted;
+        Path {
+            viewbox-width: 1;
+            viewbox-height: 1;
+            stroke-width: knob_rect.arc_width;
+            stroke: root.enabled ? Palette.secondary : Palette.secondary-muted;
 
-           property <angle> progress_angle: (root.val - root.minimum) / (root.maximum - root.minimum) * 270deg;
+            property <angle> progress_angle: (root.val - root.minimum) / (root.maximum - root.minimum) * 270deg;
 
-           property <angle> start_angle: 135deg;
-           property <angle> current_angle: start_angle + progress_angle;
+            property <angle> start_angle: 135deg;
+            property <angle> current_angle: start_angle + progress_angle;
 
-          property <float> w_num: parent.width / 1px;
-          property <float> h_num: parent.height / 1px;
-          property <float> r_num: ((parent.width) / 2) / 1px;
+            property <float> w_num: parent.width / 1px;
+            property <float> h_num: parent.height / 1px;
+            property <float> r_num: ((parent.width) / 2) / 1px;
 
-          property <float> cx_norm: 0.5;
-          property <float> cy_norm: 0.5;
-          property <float> r_norm: self.r_num / self.w_num;
+            property <float> cx_norm: 0.5;
+            property <float> cy_norm: 0.5;
+            property <float> r_norm: self.r_num / self.w_num;
 
-           MoveTo {
-              x: parent.cx_norm + cos(parent.start_angle) * parent.r_norm;
-              y: parent.cy_norm + sin(parent.start_angle) * parent.r_norm;
-          }
-          ArcTo {
-              x: parent.cx_norm + cos(parent.current_angle) * parent.r_norm;
-              y: parent.cy_norm + sin(parent.current_angle) * parent.r_norm;
-              radius-x: parent.r_norm;
-              radius-y: parent.r_norm;
-              sweep: true;
-              large-arc: parent.progress_angle > 180deg;
-          }
-       }
+            MoveTo {
+                x: parent.cx_norm + cos(parent.start_angle) * parent.r_norm;
+                y: parent.cy_norm + sin(parent.start_angle) * parent.r_norm;
+            }
+            ArcTo {
+                x: parent.cx_norm + cos(parent.current_angle) * parent.r_norm;
+                y: parent.cy_norm + sin(parent.current_angle) * parent.r_norm;
+                radius-x: parent.r_norm;
+                radius-y: parent.r_norm;
+                sweep: true;
+                large-arc: parent.progress_angle > 180deg;
+            }
+        }
         Rectangle {
             width: parent.width - (knob_rect.arc_space + 2px);
             height: parent.height - (knob_rect.arc_space + 2px);
             background: !root.enabled ? Palette.background : (ta.pressed ? Palette.background-light : Palette.background-light.darker(-20%));
             border-radius: parent.width / 2;
-            border-width: 2px;
+            border-width: 1px;
             clip: true;
             border-color: !root.enabled ? Palette.primary.darker(20%) : (ta.has-hover ? Palette.primary : Palette.primary-muted);
             opacity: root.enabled ? 1.0 : 0.4;
 
             Rectangle {
-                width: 6px;
+                width: 2px;
                 height: 6px;
                 background: (ta.has-hover ? Palette.primary.darker(-20%) : Palette.primary-muted.darker(-20%));
-                border-radius: 3px;
 
                 property <length> knob_radius: (knob_rect.width - knob_rect.arc_space) / 2;
-                property <length> dot_radius: self.width / 2;
 
-                property <angle> current_angle: ((root.val - root.minimum) / (root.maximum - root.minimum) * 270deg - 135deg) + 270deg;
-
-                x: knob_radius + cos(current_angle) * (knob_radius - 8px) - dot_radius;
-                y: knob_radius + sin(current_angle) * (knob_radius - 8px) - dot_radius;
+                property <length> r: parent.width / 2;
+                property <length> orbit: self.r - 7px;
+                property <angle> angle: 135deg
+                    + (root.val - root.minimum) / (root.maximum - root.minimum) * 270deg;
+                transform-rotation: angle + 90deg;
+                x: self.r + cos(self.angle) * self.orbit - self.width / 2;
+                y: self.r + sin(self.angle) * self.orbit - self.height / 2;
             }
         }
     }
