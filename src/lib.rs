@@ -1,6 +1,5 @@
-use crate::delay_engine::delay_time_from_bpm_and_16th;
 use crate::delay_engine::jump_builder::{JumpBuilder, SegmentEditor};
-use crate::delay_engine::params::HeadSync;
+use crate::delay_engine::params::{BpmSyncTime, HeadSync};
 use crate::filter_pipeline::pipeline::FilterPipeline;
 use crate::filters::dattorro::DattorroReverb;
 use crate::filters::{params::SVFFilterMode, shifter::FrequencyShifter};
@@ -263,8 +262,10 @@ impl Plugin for Delax {
 
         // Re-apply persisted effective lengths (secs -> samples) so a saved
         // session / sample-rate change keeps the Editor setting.
-        let active_l = (self.params.delay_params.buffer_len_l.value() * self.sample_rate) as usize;
-        let active_r = (self.params.delay_params.buffer_len_r.value() * self.sample_rate) as usize;
+        let active_l =
+            buffer_len_samples(&self.params.delay_params.buffer_l, 120.0, self.sample_rate);
+        let active_r =
+            buffer_len_samples(&self.params.delay_params.buffer_r, 120.0, self.sample_rate);
         left_delay_engine.set_active_len(active_l);
         right_delay_engine.set_active_len(active_r);
         let state = &self.params.buffer_editor_state;
@@ -571,6 +572,15 @@ struct PendingUi {
     pos_samples: Option<i64>,
 }
 
+const MIN_BUFFER_SECS: f32 = 1.0;
+
+fn buffer_len_samples(sync: &BpmSyncTime, bpm: f32, sample_rate: f32) -> usize {
+    (sync
+        .effective_secs(bpm)
+        .clamp(MIN_BUFFER_SECS, MAX_DELAY_SECS)
+        * sample_rate) as usize
+}
+
 fn set_engine_len(engine: &mut DelayEngine, len: usize) -> bool {
     if len == engine.active_len() {
         return false;
@@ -693,35 +703,36 @@ impl Delax {
             pending.pos_samples = transport.pos_samples;
         }
 
-        match self.params.delay_params.stereo_delay.value() {
+        let (desired_l, desired_r) = match self.params.delay_params.stereo_delay.value() {
             DelayMode::Mono => {
-                let desired =
-                    (self.params.delay_params.buffer_len_l.value() * self.sample_rate) as usize;
-                let l_changed = set_engine_len(&mut self.left_delay_engine, desired);
-                let r_changed = set_engine_len(&mut self.right_delay_engine, desired);
-                let state = &self.params.buffer_editor_state;
-                let jumps_changed = state.version_l.load(Ordering::Relaxed)
-                    != self.applied_jump_version_l
-                    || state.version_r.load(Ordering::Relaxed) != self.applied_jump_version_r;
-                if l_changed || r_changed || jumps_changed {
-                    self.update_jumps();
-                }
+                let len = buffer_len_samples(
+                    &self.params.delay_params.buffer_l,
+                    pending.bpm,
+                    self.sample_rate,
+                );
+                (len, len)
             }
-            DelayMode::Stereo | DelayMode::PingPong => {
-                let desired_l =
-                    (self.params.delay_params.buffer_len_l.value() * self.sample_rate) as usize;
-                let desired_r =
-                    (self.params.delay_params.buffer_len_r.value() * self.sample_rate) as usize;
-                let l_changed = set_engine_len(&mut self.left_delay_engine, desired_l);
-                let r_changed = set_engine_len(&mut self.right_delay_engine, desired_r);
-                let state = &self.params.buffer_editor_state;
-                let jumps_changed = state.version_l.load(Ordering::Relaxed)
-                    != self.applied_jump_version_l
-                    || state.version_r.load(Ordering::Relaxed) != self.applied_jump_version_r;
-                if l_changed || r_changed || jumps_changed {
-                    self.update_jumps();
-                }
-            }
+            DelayMode::Stereo | DelayMode::PingPong => (
+                buffer_len_samples(
+                    &self.params.delay_params.buffer_l,
+                    pending.bpm,
+                    self.sample_rate,
+                ),
+                buffer_len_samples(
+                    &self.params.delay_params.buffer_r,
+                    pending.bpm,
+                    self.sample_rate,
+                ),
+            ),
+        };
+
+        let l_changed = set_engine_len(&mut self.left_delay_engine, desired_l);
+        let r_changed = set_engine_len(&mut self.right_delay_engine, desired_r);
+        let state = &self.params.buffer_editor_state;
+        let jumps_changed = state.version_l.load(Ordering::Relaxed) != self.applied_jump_version_l
+            || state.version_r.load(Ordering::Relaxed) != self.applied_jump_version_r;
+        if l_changed || r_changed || jumps_changed {
+            self.update_jumps();
         }
 
         let eq_active = self.params.pipeline_params.eq_active.value();
@@ -772,16 +783,7 @@ impl Delax {
         let bpm = pending.bpm;
         match self.params.delay_params.stereo_delay.value() {
             DelayMode::Mono => {
-                let ms_l = self.params.delay_params.delay_len_l.smoothed.next();
-                let count_l = self.params.delay_params.delay_note_l.smoothed.next();
-                let div_factor_l = self.params.delay_params.delay_div_l.value().factor();
-                let bpm_bound = self.params.delay_params.bpm_bound_l.value();
-                let delay_amt = if bpm_bound {
-                    let total_l = count_l * div_factor_l;
-                    delay_time_from_bpm_and_16th(total_l, bpm)
-                } else {
-                    ms_l
-                };
+                let delay_amt = self.params.delay_params.delay_l.effective_ms(bpm);
                 let max_ms = self.left_delay_engine.max_delay_ms();
                 let clamped = delay_amt > max_ms;
                 let delay_clamped = delay_amt.min(max_ms);
@@ -795,26 +797,8 @@ impl Delax {
                 self.decay_time_s_r = delay_clamped / 1000.;
             }
             DelayMode::Stereo | DelayMode::PingPong => {
-                let ms_l = self.params.delay_params.delay_len_l.smoothed.next();
-                let ms_r = self.params.delay_params.delay_len_r.smoothed.next();
-                let count_l = self.params.delay_params.delay_note_l.smoothed.next();
-                let count_r = self.params.delay_params.delay_note_r.smoothed.next();
-                let div_factor_l = self.params.delay_params.delay_div_l.value().factor();
-                let div_factor_r = self.params.delay_params.delay_div_r.value().factor();
-                let bpm_bound_l = self.params.delay_params.bpm_bound_l.value();
-                let bpm_bound_r = self.params.delay_params.bpm_bound_r.value();
-                let delay_amt_l = if bpm_bound_l {
-                    let total_l = count_l * div_factor_l;
-                    delay_time_from_bpm_and_16th(total_l, bpm)
-                } else {
-                    ms_l
-                };
-                let delay_amt_r = if bpm_bound_r {
-                    let total_r = count_r * div_factor_r;
-                    delay_time_from_bpm_and_16th(total_r, bpm)
-                } else {
-                    ms_r
-                };
+                let delay_amt_l = self.params.delay_params.delay_l.effective_ms(bpm);
+                let delay_amt_r = self.params.delay_params.delay_r.effective_ms(bpm);
                 let max_ms_l = self.left_delay_engine.max_delay_ms();
                 let max_ms_r = self.right_delay_engine.max_delay_ms();
                 let clamped_l = delay_amt_l > max_ms_l;

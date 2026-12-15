@@ -121,11 +121,6 @@ impl DelaxSlintHost {
     }
 
     fn sync_params_to_ui(&self, app: &slint_ui::AppWindow) {
-        self.sync_param_values(app);
-        self.sync_timing_factors(app);
-    }
-
-    fn sync_param_values(&self, app: &slint_ui::AppWindow) {
         use slint_ui::param_component::ParamComponent;
 
         for (id, ptr) in &self.param_index {
@@ -141,11 +136,6 @@ impl DelaxSlintHost {
                 app, id, value, display,
             );
         }
-    }
-
-    fn sync_timing_factors(&self, app: &slint_ui::AppWindow) {
-        app.set_timing_factor_l(self.params.delay_params.delay_div_l.value().factor());
-        app.set_timing_factor_r(self.params.delay_params.delay_div_r.value().factor());
     }
 
     fn set_param(gui_context: &GuiContext, ptr: ParamPtr, normalized: f32) {

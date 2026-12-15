@@ -80,6 +80,12 @@ export component AppWindow inherits Window {
     in-out property <float> timing_factor_l: 1.0;
     in-out property <float> timing_factor_r: 1.0;
 
+    in-out property <float> buffer_timing_factor_l: 1.0;
+    in-out property <float> buffer_timing_factor_r: 1.0;
+
+    in-out property <bool> is_buffer_bpm_bound_l: false;
+    in-out property <bool> is_buffer_bpm_bound_r: false;
+    
     in-out property <[float]> dry_buffer;
     in-out property <[float]> wet_buffer;
     in-out property <string> version;
@@ -223,6 +229,8 @@ export component AppWindow inherits Window {
                     write_head_r: root.editor_data.write_head_r;
                     is_stereo <=> root.is_stereo;
                     is_ping_pong <=> root.is_ping_pong;
+                    is_buffer_bpm_bound_l <=> root.is_buffer_bpm_bound_l;
+                    is_buffer_bpm_bound_r <=> root.is_buffer_bpm_bound_r;
                     read_jumps_l: root.editor_data.read_jumps_l;
                     read_jumps_r: root.editor_data.read_jumps_r;
                     write_jumps_l: root.editor_data.write_jumps_l;
@@ -233,6 +241,8 @@ export component AppWindow inherits Window {
                     write_segments_r: root.editor_data.write_segments_r;
                     read_portals_l: root.editor_data.read_portals_l;
                     read_portals_r: root.editor_data.read_portals_r;
+                    buffer_timing_factor_l <=> root.buffer_timing_factor_l;
+                    buffer_timing_factor_r <=> root.buffer_timing_factor_r;
                     segment-swapped(c, a, b) => { root.segment-swapped(c, a, b); }
                     segment-boundary-moved(c, b, x) => { root.segment-boundary-moved(c, b, x); }
                     portal-unglued(c, b) => { root.portal-unglued(c, b); }

@@ -1,19 +1,8 @@
-import {
-    Slider,
-    VerticalBox,
-    AboutSlint,
-    CheckBox,
-    Switch, Spinner, HorizontalBox
-} from "std-widgets.slint";
-import { ParamKnob } from "../components/param_knob.slint";
 import { ParamBus } from "../events.slint";
-import { ParamSwitch } from "../components/param_switch.slint";
 import { Palette, UIJump, UIJumpSegment, UIPortal, Metrics } from "../global.slint";
-import { PeakMeter } from "../components/peak_meter.slint";
-import { SpectrumAnalyzer } from "../components/spectrum_analyzer.slint";
-import { Button } from "../components/button.slint";
 import { EditorBufferVisualizer } from "../components/editor_buffer_vis.slint";
 import { IconButton } from "../components/icon_button.slint";
+import { Timing } from "../components/timing.slint";
 
 export component EditorPage inherits VerticalLayout {
     in property <image> editor_tex_l;
@@ -24,6 +13,10 @@ export component EditorPage inherits VerticalLayout {
     in-out property <float> write_head_r;
     in-out property <bool> is_stereo;
     in-out property <bool> is_ping_pong;
+    in-out property <bool> is_buffer_bpm_bound_l: false;
+    in-out property <bool> is_buffer_bpm_bound_r: false;
+    in-out property <float> buffer_timing_factor_l: 1.0;
+    in-out property <float> buffer_timing_factor_r: 1.0;
     in property <[UIJump]> read_jumps_l;
     in property <[UIJump]> read_jumps_r;
     in property <[UIJump]> write_jumps_l;
@@ -137,18 +130,30 @@ export component EditorPage inherits VerticalLayout {
         }
     }
     HorizontalLayout {
-        ParamKnob {
-            param_name: "buffer_len_l";
-            label: "Buffer L";
-            val: ParamBus.read_val("buffer_len_l");
+        Timing {
+            bpm_param: "buffer_bpm_bound_l";
+            ms_param: "buffer_len_l";
+            note_param: "buffer_note_l";
+            div_param: "buffer_div_l";
+            selected_factor: root.buffer_timing_factor_l;
+            time_val: ParamBus.read_val("buffer_len_l");
             display_val: ParamBus.read_display_val("buffer_len_l");
+            time_16th: ParamBus.read_val("buffer_note_l");
+            note_max: 32.0;
+            bpm_bound <=> root.is_buffer_bpm_bound_l;
         }
         if is_stereo:
-        ParamKnob {
-            param_name: "buffer_len_r";
-            label: "Buffer R";
-            val: ParamBus.read_val("buffer_len_r");
+        Timing {
+            bpm_param: "buffer_bpm_bound_r";
+            ms_param: "buffer_len_r";
+            note_param: "buffer_note_r";
+            div_param: "buffer_div_r";
+            selected_factor: root.buffer_timing_factor_r;
+            time_val: ParamBus.read_val("buffer_len_r");
             display_val: ParamBus.read_display_val("buffer_len_r");
+            time_16th: ParamBus.read_val("buffer_note_r");
+            note_max: 32.0;
+            bpm_bound <=> root.is_buffer_bpm_bound_r;
         }
     }
 }

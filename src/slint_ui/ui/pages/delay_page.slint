@@ -186,8 +186,8 @@ export component DelayPage inherits Rectangle {
                             note_param: "delay_note_l";
                             div_param: "delay_div_l";
                             selected_factor: root.timing_factor_l;
-                            time_ms: ParamBus.read_val("delay_l");
-                            display_time_ms: ParamBus.read_display_val("delay_l");
+                            time_val: ParamBus.read_val("delay_l");
+                            display_val: ParamBus.read_display_val("delay_l");
                             time_16th: ParamBus.read_val("delay_note_l");
                             bpm_bound <=> root.is_bpm_bound_l;
                         }
@@ -260,8 +260,8 @@ export component DelayPage inherits Rectangle {
                                 note_param: "delay_note_l";
                                 div_param: "delay_div_l";
                                 selected_factor: root.timing_factor_l;
-                                time_ms: ParamBus.read_val("delay_l");
-                                display_time_ms: ParamBus.read_display_val("delay_l");
+                                time_val: ParamBus.read_val("delay_l");
+                                display_val: ParamBus.read_display_val("delay_l");
                                 time_16th: ParamBus.read_val("delay_note_l");
                                 bpm_bound <=> root.is_bpm_bound_l;
                             }
@@ -323,8 +323,8 @@ export component DelayPage inherits Rectangle {
                                 note_param: "delay_note_r";
                                 div_param: "delay_div_r";
                                 selected_factor: root.timing_factor_r;
-                                time_ms: ParamBus.read_val("delay_r");
-                                display_time_ms: ParamBus.read_display_val("delay_r");
+                                time_val: ParamBus.read_val("delay_r");
+                                display_val: ParamBus.read_display_val("delay_r");
                                 time_16th: ParamBus.read_val("delay_note_r");
                                 bpm_bound <=> root.is_bpm_bound_r;
                             }

@@ -1,3 +1,4 @@
+use crate::delay_engine::params::NoteDiv;
 use crate::slint_ui::events::UiEvent;
 use crate::slint_ui::param_component::ParamComponent;
 use nice_plug::params::Params;
@@ -28,6 +29,21 @@ pub fn read_param(id: &str) -> Option<(f32, SharedString)> {
 
 pub fn read_default(id: &str) -> f32 {
     defaults_store().read().unwrap().get(id).copied().unwrap_or(0.0)
+}
+
+const DIV_FACTOR_EPSILON: f32 = 0.001;
+
+fn sync_flag(current: bool, desired: bool, set: impl FnOnce(bool)) {
+    if current != desired {
+        set(desired);
+    }
+}
+
+fn sync_div_factor(current: f32, value: f32, set: impl FnOnce(f32)) {
+    let factor = NoteDiv::from_norm(value).factor();
+    if (current - factor).abs() > DIV_FACTOR_EPSILON {
+        set(factor);
+    }
 }
 
 impl<P> ParamComponent<P> for AppWindow
@@ -189,31 +205,51 @@ where
             }
         }
 
-        // Keep boolean switch properties in sync with host (EnumParam normalizes to 0.0 / 1.0)
-        if param_id == "stereo" {
-            let b = value > 0.3;
-            let ping_pong = value > 0.8;
-            if self.get_is_stereo() != b {
-                self.set_is_stereo(b);
+        match param_id {
+            "stereo" => {
+                sync_flag(self.get_is_stereo(), value > 0.3, |b| self.set_is_stereo(b));
+                sync_flag(self.get_is_ping_pong(), value > 0.8, |b| {
+                    self.set_is_ping_pong(b)
+                });
             }
-            if self.get_is_ping_pong() != ping_pong {
-                self.set_is_ping_pong(ping_pong);
+            "svf_stereo_mode" => {
+                sync_flag(self.get_is_filter_stereo(), value > 0.5, |b| {
+                    self.set_is_filter_stereo(b)
+                });
             }
-        } else if param_id == "svf_stereo_mode" {
-            let b = value > 0.5;
-            if self.get_is_filter_stereo() != b {
-                self.set_is_filter_stereo(b);
+            "bpm_bound_l" => {
+                sync_flag(self.get_is_bpm_bound_l(), value > 0.5, |b| {
+                    self.set_is_bpm_bound_l(b)
+                });
             }
-        } else if param_id == "bpm_bound_l" {
-            let b = value > 0.5;
-            if self.get_is_bpm_bound_l() != b {
-                self.set_is_bpm_bound_l(b);
+            "bpm_bound_r" => {
+                sync_flag(self.get_is_bpm_bound_r(), value > 0.5, |b| {
+                    self.set_is_bpm_bound_r(b)
+                });
             }
-        } else if param_id == "bpm_bound_r" {
-            let b = value > 0.5;
-            if self.get_is_bpm_bound_r() != b {
-                self.set_is_bpm_bound_r(b);
+            "buffer_bpm_bound_l" => {
+                sync_flag(self.get_is_buffer_bpm_bound_l(), value > 0.5, |b| {
+                    self.set_is_buffer_bpm_bound_l(b)
+                });
             }
+            "buffer_bpm_bound_r" => {
+                sync_flag(self.get_is_buffer_bpm_bound_r(), value > 0.5, |b| {
+                    self.set_is_buffer_bpm_bound_r(b)
+                });
+            }
+            "delay_div_l" => sync_div_factor(self.get_timing_factor_l(), value, |f| {
+                self.set_timing_factor_l(f)
+            }),
+            "delay_div_r" => sync_div_factor(self.get_timing_factor_r(), value, |f| {
+                self.set_timing_factor_r(f)
+            }),
+            "buffer_div_l" => sync_div_factor(self.get_buffer_timing_factor_l(), value, |f| {
+                self.set_buffer_timing_factor_l(f)
+            }),
+            "buffer_div_r" => sync_div_factor(self.get_buffer_timing_factor_r(), value, |f| {
+                self.set_buffer_timing_factor_r(f)
+            }),
+            _ => {}
         }
 
         if changed {

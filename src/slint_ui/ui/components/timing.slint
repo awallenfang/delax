@@ -1,12 +1,11 @@
 import { ParamBus } from "../events.slint";
 import { Palette, Metrics } from "../global.slint";
-import { ParamKnob } from "param_knob.slint";
 import { IconButton } from "icon_button.slint";
 import { ParamSlider } from "param_slider.slint";
 
 export component Timing inherits VerticalLayout {
-    in-out property <float> time_ms: 0.5;
-    in-out property <string> display_time_ms: "0 ms";
+    in-out property <float> time_val: 0.5;
+    in-out property <string> display_val: "0 ms";
     in-out property <float> time_16th: 0.0625;
     in-out property <bool> bpm_bound: false;
     in property <bool> enabled: true;
@@ -17,13 +16,14 @@ export component Timing inherits VerticalLayout {
     in property <string> ms_param: "delay_l";
     in property <string> note_param: "delay_note_l";
     in property <string> div_param: "delay_div_l";
+    in property <float> note_max: 8.0;
 
     property <string> div-suffix:
         abs(root.selected_factor - 1.0) < 0.01 ? "16th" :
         abs(root.selected_factor - 2.0) < 0.01 ? "8th" :
         abs(root.selected_factor - 4.0) < 0.01 ? "1/4" : "1/2";
-    // delay_note_* params are normalized (0..1) over a 0..8 linear range
-    property <float> note-count: root.time_16th * 8.0;
+    // note params are normalized (0..1) over a 0..note_max linear range
+    property <float> note-count: root.time_16th * root.note_max;
     property <float> rounded-count: Math.round(root.note-count * 10.0) / 10.0;
     property <int> whole-count: Math.round(root.rounded-count);
     property <bool> is-whole-count: abs(root.rounded-count - root.whole-count) < 0.0005;
@@ -102,14 +102,12 @@ export component Timing inherits VerticalLayout {
         }
         if !root.bpm_bound: ParamSlider {
             param_name: root.ms_param;
-            label: "Time";
-            val: root.time_ms;
-            display_val: root.display_time_ms;
+            val: root.time_val;
+            display_val: root.display_val;
             enabled: root.enabled;
         }
         if root.bpm_bound: ParamSlider {
             param_name: root.note_param;
-            label: "";
             val: root.time_16th;
             display_val: root.note_display;
             enabled: root.enabled;
