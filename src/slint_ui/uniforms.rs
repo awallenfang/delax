@@ -1,5 +1,7 @@
 use crate::slint_ui::elements::EditorChannel;
-use crate::slint_ui::frames::{EDITOR_VIS_SIZE, UI_BUFFER_SIZE};
+use crate::slint_ui::frames::{
+    EDITOR_VIS_SIZE, InputFilterCoeffs, InputFilterCutoffs, UI_BUFFER_SIZE,
+};
 use bytemuck::{Pod, Zeroable};
 
 #[repr(C)]
@@ -34,6 +36,59 @@ pub struct DecayUniforms {
     pub color_primary: [f32; 4],
     pub color_secondary: [f32; 4],
     pub grid: [f32; 4],
+}
+
+/// Uniform layout of `input_filter_scope_nice.wgsl`.
+///
+/// Field order must match `FakeFilterUniforms` in the shader exactly.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct InputFilterScopeUniforms {
+    pub f_hp_l: f32,
+    pub f_lp_l: f32,
+    pub f_hp_r: f32,
+    pub f_lp_r: f32,
+    pub res_lp_db_l: f32,
+    pub res_hp_db_l: f32,
+    pub res_lp_db_r: f32,
+    pub res_hp_db_r: f32,
+}
+
+/// Uniform layout of `input_filter_scope_analytical.wgsl`.
+///
+/// Kept for when the analytical filter visualization is hooked up again.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
+pub struct AnalyticalInputFilterScopeUniforms {
+    pub high_l: [f32; 4],
+    pub low_l: [f32; 4],
+    pub high_r: [f32; 4],
+    pub low_r: [f32; 4],
+}
+
+pub fn input_filter_scope_uniform(cutoffs: &InputFilterCutoffs) -> InputFilterScopeUniforms {
+    InputFilterScopeUniforms {
+        f_hp_l: cutoffs.high_l,
+        f_lp_l: cutoffs.low_l,
+        f_hp_r: cutoffs.high_r,
+        f_lp_r: cutoffs.low_r,
+        res_lp_db_l: cutoffs.res_low_l,
+        res_hp_db_l: cutoffs.res_high_l,
+        res_lp_db_r: cutoffs.res_low_r,
+        res_hp_db_r: cutoffs.res_high_r,
+    }
+}
+
+#[allow(dead_code)]
+pub fn analytical_input_filter_scope_uniform(
+    coeffs: &InputFilterCoeffs,
+) -> AnalyticalInputFilterScopeUniforms {
+    AnalyticalInputFilterScopeUniforms {
+        high_l: coeffs.high_l.as_array(),
+        low_l: coeffs.low_l.as_array(),
+        high_r: coeffs.high_r.as_array(),
+        low_r: coeffs.low_r.as_array(),
+    }
 }
 
 pub fn spectrum_uniform(levels: [f32; 32]) -> SpectrumUniforms {

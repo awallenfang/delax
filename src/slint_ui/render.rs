@@ -2,8 +2,9 @@ use splinter::gpu::registry::GpuRegistry;
 
 use crate::slint_ui::derived::SpectrumState;
 use crate::slint_ui::elements::{
-    BufferWaveElement, DecayElement, EditorBufferElement, SpectrumElement, BUFFER_ID, DECAY_ID,
-    EDITOR_BUFFER_L_ID, EDITOR_BUFFER_R_ID, SPECTRUM_ID,
+    BufferWaveElement, DecayElement, EditorBufferElement, InputFilterScopeElement,
+    SpectrumElement, BUFFER_ID, DECAY_ID, EDITOR_BUFFER_L_ID, EDITOR_BUFFER_R_ID,
+    INPUT_FILTER_SCOPE_ID, SPECTRUM_ID,
 };
 use crate::slint_ui::frames::FrameReads;
 use crate::slint_ui::{self};
@@ -22,9 +23,19 @@ pub fn render_textures(
     if let Some(el) = registry.element_mut_as::<EditorBufferElement>(EDITOR_BUFFER_L_ID) { el.set(&frames.editor.levels_l); }
     if let Some(el) = registry.element_mut_as::<EditorBufferElement>(EDITOR_BUFFER_R_ID) { el.set(&frames.editor.levels_r); }
     if let Some(el) = registry.element_mut_as::<DecayElement>(DECAY_ID) { el.set(&frames.frame, decay_flags); }
+    if let Some(el) = registry.element_mut_as::<InputFilterScopeElement>(INPUT_FILTER_SCOPE_ID) {
+        el.set_cutoffs(&frames.frame.input_filter_cutoffs);
+    }
 
 
-    let ids = [SPECTRUM_ID, BUFFER_ID, EDITOR_BUFFER_L_ID, EDITOR_BUFFER_R_ID, DECAY_ID];
+    let ids = [
+        SPECTRUM_ID,
+        BUFFER_ID,
+        EDITOR_BUFFER_L_ID,
+        EDITOR_BUFFER_R_ID,
+        DECAY_ID,
+        INPUT_FILTER_SCOPE_ID,
+    ];
     let images = registry.render_to_images(&ids);
     if images.is_empty() {
         return; // nothing changed -> skip set_textures
@@ -38,6 +49,7 @@ pub fn render_textures(
             EDITOR_BUFFER_L_ID => textures.editor_buffer_l = image.into(),
             EDITOR_BUFFER_R_ID => textures.editor_buffer_r = image.into(),
             DECAY_ID => textures.decay = image.into(),
+            INPUT_FILTER_SCOPE_ID => textures.input_filter_scope = image.into(),
             _ => {}
         }
     }
@@ -53,6 +65,7 @@ fn ensure_registered(registry: &mut GpuRegistry) {
     registry.register(EditorBufferElement::new_left());
     registry.register(EditorBufferElement::new_right());
     registry.register(DecayElement::default());
+    registry.register(InputFilterScopeElement::default());
 }
 
 fn read_render_params() -> (f32, [f32; 4]) {

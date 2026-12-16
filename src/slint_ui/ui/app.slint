@@ -13,6 +13,7 @@ import { ParamSwitch } from "components/param_switch.slint";
 import { Palette, UIJump, UIJumpSegment, UIPortal } from "./global.slint";
 import { PeakMeter } from "components/peak_meter.slint";
 import { SpectrumAnalyzer } from "components/spectrum_analyzer.slint";
+import { InputFilterScope } from "components/input_filter_scope.slint";
 import { Button } from "components/button.slint";
 import { AboutPage } from "pages/about_page.slint";
 import { EditorPage } from "pages/editor_page.slint";
@@ -62,7 +63,8 @@ export struct Textures {
     buffer: image,
     decay: image,
     editor_buffer_l: image,
-    editor_buffer_r: image
+    editor_buffer_r: image,
+    input_filter_scope: image
 }
 export component AppWindow inherits Window {
     in-out property <FilterData> filter_data;
@@ -201,6 +203,7 @@ export component AppWindow inherits Window {
                 DelayPage {
                 buffer_tex: root.textures.buffer;
                 decay_tex: root.textures.decay;
+                filter_scope_tex: root.textures.input_filter_scope;
                 vertical-stretch: 1;
                 is-stereo <=> root.is_stereo;
                 is-ping-pong <=> root.is_ping_pong;

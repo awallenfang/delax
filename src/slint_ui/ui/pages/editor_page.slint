@@ -130,6 +130,8 @@ export component EditorPage inherits VerticalLayout {
         }
     }
     HorizontalLayout {
+        spacing: Metrics.gap-knobs;
+        padding: Metrics.gap-knobs;
         Timing {
             bpm_param: "buffer_bpm_bound_l";
             ms_param: "buffer_len_l";

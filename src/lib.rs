@@ -17,8 +17,9 @@ use nice_plug::{editor::dpi::NativeSize, prelude::*};
 use params::DelaxParams;
 use slint_ui::channels::{Channels, Heads};
 use slint_ui::frames::{
-    EDITOR_CHUNK_SAMPLES, EDITOR_VIS_SIZE, EditorSnapshot, JumpSnapshot, SPEC_DECIM,
-    SPECTRUM_RAW_SIZE, SpectrumRaw, UI_BUFFER_SIZE, UiFrame, WAVE_DECIM, WaveSnapshot,
+    EDITOR_CHUNK_SAMPLES, EDITOR_VIS_SIZE, EditorSnapshot, InputFilterCoeffs, InputFilterCutoffs,
+    JumpSnapshot, SPEC_DECIM, SPECTRUM_RAW_SIZE, SpectrumRaw, UI_BUFFER_SIZE, UiFrame, WAVE_DECIM,
+    WaveSnapshot,
 };
 use slint_ui::transport::{BufferChannel, FRAME_STORE};
 use std::sync::atomic::Ordering;
@@ -485,6 +486,22 @@ impl Plugin for Delax {
                 bpm: pending.bpm,
                 clamped: Channels::new(pending.clamped_l, pending.clamped_r),
                 active_len: Channels::new(active_len_l, active_len_r),
+                input_filter_coeffs: InputFilterCoeffs {
+                    high_l: self.input_sin_svf_high_l.coefficients(),
+                    low_l: self.input_sin_svf_low_l.coefficients(),
+                    high_r: self.input_sin_svf_high_r.coefficients(),
+                    low_r: self.input_sin_svf_low_r.coefficients(),
+                },
+                input_filter_cutoffs: InputFilterCutoffs {
+                    high_l: self.input_sin_svf_high_l.cutoff(),
+                    low_l: self.input_sin_svf_low_l.cutoff(),
+                    high_r: self.input_sin_svf_high_r.cutoff(),
+                    low_r: self.input_sin_svf_low_r.cutoff(),
+                    res_high_l: self.input_sin_svf_high_l.resonance_db(),
+                    res_low_l: self.input_sin_svf_low_l.resonance_db(),
+                    res_high_r: self.input_sin_svf_high_r.resonance_db(),
+                    res_low_r: self.input_sin_svf_low_r.resonance_db(),
+                },
             });
             self.wave_tx.write(WaveSnapshot {
                 dry: self.ordered_wave_dry(),

@@ -1,4 +1,5 @@
 use crate::delay_engine::jump_builder::{Jump, JumpSegment, Portal};
+use crate::filters::simper::SimperSinCoeffs;
 use crate::slint_ui::channels::{Channels, Heads};
 use crate::slint_ui::transport::FRAME_STORE;
 
@@ -11,6 +12,27 @@ pub const SPEC_DECIM: u32 = 8;
 pub const EDITOR_CHUNK_SAMPLES: usize = 64;
 pub const SPECTRUM_RAW_SIZE: usize = 64;
 
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct InputFilterCoeffs {
+    pub high_l: SimperSinCoeffs,
+    pub low_l: SimperSinCoeffs,
+    pub high_r: SimperSinCoeffs,
+    pub low_r: SimperSinCoeffs,
+}
+
+/// Cutoffs (Hz) and resonance peaks (dB) of the input high/low pass filters.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct InputFilterCutoffs {
+    pub high_l: f32,
+    pub low_l: f32,
+    pub high_r: f32,
+    pub low_r: f32,
+    pub res_high_l: f32,
+    pub res_low_l: f32,
+    pub res_high_r: f32,
+    pub res_low_r: f32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct UiFrame {
     pub meters_in: Channels<f32>,
@@ -21,6 +43,8 @@ pub struct UiFrame {
     pub bpm: f32,
     pub clamped: Channels<bool>,
     pub active_len: Channels<usize>,
+    pub input_filter_coeffs: InputFilterCoeffs,
+    pub input_filter_cutoffs: InputFilterCutoffs,
 }
 
 impl Default for UiFrame {
@@ -34,6 +58,8 @@ impl Default for UiFrame {
             bpm: 120.,
             clamped: Channels::default(),
             active_len: Channels::default(),
+            input_filter_coeffs: InputFilterCoeffs::default(),
+            input_filter_cutoffs: InputFilterCutoffs::default(),
         }
     }
 }

@@ -18,10 +18,12 @@ import { Timing } from "../components/timing.slint";
 import { IconButton } from "../components/icon_button.slint";
 import { BufferVisualizer } from "../components/buffer_visualizer.slint";
 import { GpuDecayVisualizer } from "../components/gpu_decay_visualizer.slint";
+import { InputFilterScope } from "../components/input_filter_scope.slint";
 
 export component DelayPage inherits Rectangle {
     in property <image> buffer_tex;
     in property <image> decay_tex;
+    in property <image> filter_scope_tex;
     in-out property <bool> is_stereo: false;
     in-out property <bool> is_ping_pong: false;
     in-out property <bool> is_bpm_bound_l: false;
@@ -167,6 +169,12 @@ export component DelayPage inherits Rectangle {
                             val: ParamBus.read_val("input_svf_cutoff_low_l");
                             display_val: ParamBus.read_display_val("input_svf_cutoff_low_l");
                         }
+
+                        InputFilterScope {
+                            width: 50%;
+                            height: 55px;
+                            texture: filter_scope_tex;
+                        }
                         ParamKnob {
                             param_name: "input_svf_cutoff_high_l";
                             label: "High";
@@ -241,6 +249,12 @@ export component DelayPage inherits Rectangle {
                                 val: ParamBus.read_val("input_svf_cutoff_low_l");
                                 display_val: ParamBus.read_display_val("input_svf_cutoff_low_l");
                             }
+
+                            InputFilterScope {
+                                width: 50%;
+                                height: 55px;
+                                texture: filter_scope_tex;
+                            }
                             ParamKnob {
                                 param_name: "input_svf_cutoff_high_l";
                                 label: "High L";
@@ -303,6 +317,12 @@ export component DelayPage inherits Rectangle {
                                 label: "Low R";
                                 val: ParamBus.read_val("input_svf_cutoff_low_r");
                                 display_val: ParamBus.read_display_val("input_svf_cutoff_low_r");
+                            }
+
+                            InputFilterScope {
+                                width: 50%;
+                                height: 55px;
+                                texture: filter_scope_tex;
                             }
                             ParamKnob {
                                 param_name: "input_svf_cutoff_high_r";

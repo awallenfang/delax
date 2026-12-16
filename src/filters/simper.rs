@@ -162,6 +162,24 @@ impl SimperTanSVF {
     }
 }
 
+/// Coefficients of a [`SimperSinSVF`] stage.
+///
+/// The uniform layout is `[g0, g1, g2, k]` so they can be passed directly to a
+/// shader for transfer-function evaluation.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SimperSinCoeffs {
+    pub g0: f32,
+    pub g1: f32,
+    pub g2: f32,
+    pub k: f32,
+}
+
+impl SimperSinCoeffs {
+    pub fn as_array(&self) -> [f32; 4] {
+        [self.g0, self.g1, self.g2, self.k]
+    }
+}
+
 /// A SVF filter implemented using the paper by Andrew Simper from Cytomic
 /// https://cytomic.com/files/dsp/SvfLinearTrapezoidalSin.pdf
 #[derive(Debug, Clone)]
@@ -252,6 +270,26 @@ impl SimperSinSVF {
 
     pub fn set_mode(&mut self, mode: SVFFilterMode) {
         self.mode = mode;
+    }
+
+    /// Return the current cutoff in Hz (already clamped to the usable range).
+    pub fn cutoff(&self) -> f32 {
+        self.cutoff
+    }
+
+    /// Resonance peak in dB, derived from the damping factor (`Q = 1 / k`).
+    pub fn resonance_db(&self) -> f32 {
+        -20. * self.k.max(1e-4).log10()
+    }
+
+    /// Return the current filter coefficients.
+    pub fn coefficients(&self) -> SimperSinCoeffs {
+        SimperSinCoeffs {
+            g0: self.g0,
+            g1: self.g1,
+            g2: self.g2,
+            k: self.k,
+        }
     }
 
     /// Recalculate all the held values.
@@ -553,6 +591,23 @@ mod tests {
             }
         }
         ((out_power / in_power).sqrt()) as f32
+    }
+
+    #[test]
+    fn sin_svf_exposes_current_coefficients() {
+        let mut f = SimperSinSVF::new(48000.);
+        f.set_cutoff(1000.);
+        f.set_res(0.4);
+        let coeffs = f.coefficients();
+        assert_eq!(coeffs.g0, f.g0);
+        assert_eq!(coeffs.g1, f.g1);
+        assert_eq!(coeffs.g2, f.g2);
+        assert_eq!(coeffs.k, f.k);
+        assert_eq!(
+            coeffs.as_array(),
+            [coeffs.g0, coeffs.g1, coeffs.g2, coeffs.k]
+        );
+        assert!((coeffs.k - (2. - 1.45 * 0.4)).abs() < 1e-6);
     }
 
     #[test]
