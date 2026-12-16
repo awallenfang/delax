@@ -847,14 +847,10 @@ impl Delax {
                     .input_svf_cutoff_high_l
                     .smoothed
                     .next();
-                if self.param_cache_f32.changed("input:low:l", cutoff_low_l) {
-                    self.input_sin_svf_low_l.set_cutoff(cutoff_low_l);
-                    self.input_sin_svf_low_r.set_cutoff(cutoff_low_l);
-                }
-                if self.param_cache_f32.changed("input:high:l", cutoff_high_l) {
-                    self.input_sin_svf_high_l.set_cutoff(cutoff_high_l);
-                    self.input_sin_svf_high_r.set_cutoff(cutoff_high_l);
-                }
+                self.input_sin_svf_low_l.set_cutoff(cutoff_low_l);
+                self.input_sin_svf_low_r.set_cutoff(cutoff_low_l);
+                self.input_sin_svf_high_l.set_cutoff(cutoff_high_l);
+                self.input_sin_svf_high_r.set_cutoff(cutoff_high_l);
                 // Run smoothers to keep them synced. But take the value only in the block updates
                 let _ = self
                     .params
