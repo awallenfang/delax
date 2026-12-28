@@ -4,15 +4,17 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
-    # branches: [ "main" ]
+
 permissions:
   contents: write
+
 jobs:
   build-and-upload:
     name: Build and upload
     runs-on: ${{ matrix.os }}
 
     strategy:
+      fail-fast: false
       matrix:
         include:
           - build: linux
@@ -21,59 +23,78 @@ jobs:
 
           - build: macos
             os: macos-latest
-            target: x86_64-apple-darwin
+            target: universal-apple-darwin
+            universal: true
 
-          - build: windows-gnu
+          - build: windows
             os: windows-latest
-            target: x86_64-pc-windows-gnu
+            target: x86_64-pc-windows-msvc
+
     steps:
-    - name: Checkout
-      uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    - name: Set version
-      shell: bash
-      run: |
-        if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-          echo "VERSION=${GITHUB_REF_NAME}" >> $GITHUB_ENV
-        else
-          echo "VERSION=$(git describe --always --tags)" >> $GITHUB_ENV
-        fi
-    
-    - name: Install Rust
-      # Or @nightly if you want
-      uses: dtolnay/rust-toolchain@stable
-      # Arguments to pass in
-      with:
-        # Make Rust compile to our target (defined in the matrix)
-        targets: ${{ matrix.target }}
-    - name: Install Linux dependencies
-      if: matrix.build == 'linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y \
-          libasound2-dev \
-          libfontconfig1-dev \
-          libjack-jackd2-dev \
-          pkg-config
+      - name: Set version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "VERSION=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=$(git describe --always --tags)" >> "$GITHUB_ENV"
+          fi
 
-    - name: Build
-      shell: bash
-      run: |
-        cargo xtask bundle delax \
-          --release \
-          --target "${{ matrix.target }}"
-    - name: Prepare asset
-      shell: bash
-      run: |
-        asset="Delax-${{ env.VERSION }}-${{ matrix.target }}.clap"
-        mv "target/bundled/Delax.clap" "$asset"
-        echo "ASSET=$asset" >> $GITHUB_ENV
-    - name: Upload artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: delax-${{ matrix.target }}
-        path: ${{ env.ASSET }}
-    - name: Upload the binaries
-      uses: softprops/action-gh-release@v1
-      with:
-        files: ${{ env.ASSET }}
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.build == 'macos' && 'x86_64-apple-darwin,aarch64-apple-darwin' || matrix.target }}
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux dependencies
+        if: matrix.build == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev \
+            libfontconfig1-dev \
+            libgl-dev \
+            libxcursor-dev \
+            libjack-dev \
+            libx11-xcb-dev \
+            libxcb-dri2-0-dev \
+            libxcb-icccm4-dev \
+            pkg-config
+
+      - name: Build
+        shell: bash
+        run: |
+          if [[ "${{ matrix.universal }}" == "true" ]]; then
+            cargo xtask bundle-universal delax --release
+          else
+            cargo xtask bundle delax --release --target "${{ matrix.target }}"
+          fi
+
+      - name: Prepare asset
+        shell: bash
+        run: |
+          if [[ "${{ matrix.build }}" == "macos" ]]; then
+            asset="Delax-${{ env.VERSION }}-${{ matrix.target }}.clap.zip"
+            ditto -c -k --keepParent "target/bundled/Delax.clap" "$asset"
+          else
+            asset="Delax-${{ env.VERSION }}-${{ matrix.target }}.clap"
+            mv "target/bundled/Delax.clap" "$asset"
+          fi
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: delax-${{ matrix.target }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+
+      - name: Upload release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ASSET }}
